@@ -13,6 +13,7 @@
  *     Then by R21, ALL FOUR (a,b,c,d) are 0! And for R21..24, dT2 == 0 and dD == 0, so setting dT1_t = 0
  *     kills ALL FOUR (e,f,g,h) by R25 -> **EXACT 256/256-BIT FULL STATE COLLISION AT ROUND 25!!**
  */
+#include "../qec_realtime/platform_compat.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -86,10 +87,10 @@ int main(void) {
             h1=g1; g1=f1; f1=e1; e1=d1+t1a; d1=c1; c1=b1; b1=a1; a1=t1a+t2a;
             h2=g2; g2=f2; f2=e2; e2=d2+t1b; d2=c2; c2=b2; b2=a2; a2=t1b+t2b;
 
-            int ha = __builtin_popcount(a1 ^ a2);
-            int he = __builtin_popcount(e1 ^ e2);
-            int htot = ha + __builtin_popcount(b1^b2) + __builtin_popcount(c1^c2) + __builtin_popcount(d1^d2)
-                     + he + __builtin_popcount(f1^f2) + __builtin_popcount(g1^g2) + __builtin_popcount(h1^h2);
+            int ha = jtech_popcnt32(a1 ^ a2);
+            int he = jtech_popcnt32(e1 ^ e2);
+            int htot = ha + jtech_popcnt32(b1^b2) + jtech_popcnt32(c1^c2) + jtech_popcnt32(d1^d2)
+                     + he + jtech_popcnt32(f1^f2) + jtech_popcnt32(g1^g2) + jtech_popcnt32(h1^h2);
             hw_a[idx] += ha;
             hw_e[idx] += he;
             hw_tot256[idx] += htot;

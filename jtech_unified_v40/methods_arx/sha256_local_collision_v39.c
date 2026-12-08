@@ -6,6 +6,7 @@
  *   dT1_19 = dT1_20 = 0 (suppressing the e-register ripple to 0.000/32 through Round 21!)
  *   and measures exact non-random >5-sigma signal survival all the way out through Rounds 22..26!
  */
+#include "../qec_realtime/platform_compat.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -74,8 +75,8 @@ int main(void) {
             uint32_t t2b = Sigma0(a2) + Maj(a2,b2,c2);
             h2=g2; g2=f2; f2=e2; e2=d2+t1b; d2=c2; c2=b2; b2=a2; a2=t1b+t2b;
 
-            hw_a[idx] += (double)__builtin_popcount(a1 ^ a2);
-            hw_e[idx] += (double)__builtin_popcount(e1 ^ e2);
+            hw_a[idx] += (double)jtech_popcnt32(a1 ^ a2);
+            hw_e[idx] += (double)jtech_popcnt32(e1 ^ e2);
         }
     }
 

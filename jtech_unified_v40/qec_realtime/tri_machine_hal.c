@@ -12,11 +12,17 @@
 #endif
 #define _POSIX_C_SOURCE 200809L
 #include "tri_machine_hal.h"
+#include "platform_compat.h"
 
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if defined(__linux__) && (defined(__aarch64__) || defined(__arm__))
+#include <sys/auxv.h>
+#endif
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -36,7 +42,11 @@
     #include <cpuid.h>
   #endif
 #elif defined(__aarch64__) || defined(_M_ARM64)
-  #include <arm_neon.h>
+  #if defined(_MSC_VER) && !defined(__clang__)
+    #include <arm64_neon.h>
+  #else
+    #include <arm_neon.h>
+  #endif
 #endif
 
 /* =========================================================================
@@ -101,6 +111,27 @@ uint32_t hadukenn_detect_isa_caps(void) {
   #if defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC)
     caps |= HADUKENN_ISA_ARM_FP16;
   #endif
+  #if defined(__ARM_FEATURE_SHA2) || defined(__ARM_FEATURE_CRYPTO)
+    caps |= HADUKENN_ISA_ARM_SHA2;
+  #endif
+  #if defined(__ARM_FEATURE_SHA3)
+    caps |= HADUKENN_ISA_ARM_SHA3;
+  #endif
+  #if defined(_WIN32)
+    if (IsProcessorFeaturePresent(30)) caps |= HADUKENN_ISA_ARM_SHA2;
+    if (IsProcessorFeaturePresent(43)) caps |= HADUKENN_ISA_ARM_DOTPROD;
+    if (IsProcessorFeaturePresent(64)) caps |= HADUKENN_ISA_ARM_SHA3;
+    if (SearchPathA(NULL, "OpenCL.dll", NULL, 0, NULL, NULL) > 0) caps |= HADUKENN_ISA_ADRENO_OPENCL;
+    if (SearchPathA(NULL, "QnnHtp.dll", NULL, 0, NULL, NULL) > 0) caps |= HADUKENN_ISA_HEXAGON_QNN;
+  #elif defined(__linux__)
+    unsigned long hw1 = getauxval(AT_HWCAP);
+    unsigned long hw2 = getauxval(AT_HWCAP2);
+    if (hw1 & (1UL << 6))  caps |= HADUKENN_ISA_ARM_SHA2;
+    if (hw1 & (1UL << 10)) caps |= HADUKENN_ISA_ARM_FP16;
+    if (hw1 & (1UL << 17)) caps |= HADUKENN_ISA_ARM_SHA3;
+    if (hw1 & (1UL << 20)) caps |= HADUKENN_ISA_ARM_DOTPROD;
+    if (hw2 & (1UL << 13)) caps |= HADUKENN_ISA_ARM_I8MM;
+  #endif
 #endif
     return caps;
 }
@@ -110,15 +141,49 @@ const char *hadukenn_active_simd_backend(void) {
     return "x86_64_avx512f_fma";
 #elif defined(__AVX2__) && defined(__FMA__)
     return "x86_64_avx2_fma3";
-#elif defined(__aarch64__) && defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_FEATURE_DOTPROD)
+#elif (defined(__aarch64__) || defined(_M_ARM64)) && (defined(__ARM_FEATURE_SHA2) || defined(__ARM_FEATURE_CRYPTO)) && defined(__ARM_FEATURE_SHA3) && defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_FEATURE_DOTPROD)
+    return "arm64_neon_oryon_sha2_sha3_i8mm_sdot";
+#elif (defined(__aarch64__) || defined(_M_ARM64)) && defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_FEATURE_DOTPROD)
     return "arm64_neon_i8mm_sdot";
-#elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
+#elif (defined(__aarch64__) || defined(_M_ARM64)) && defined(__ARM_FEATURE_DOTPROD)
     return "arm64_neon_sdot";
-#elif defined(__aarch64__)
+#elif defined(__aarch64__) || defined(_M_ARM64)
     return "arm64_neon_fp32";
 #else
     return "c11_scalar_portable";
 #endif
+}
+
+size_t hadukenn_unified_mem_budget_bytes(void) {
+    uint64_t avail = 512ULL * 1024ULL * 1024ULL;
+#if defined(_WIN32)
+    MEMORYSTATUSEX st;
+    st.dwLength = sizeof(st);
+    if (GlobalMemoryStatusEx(&st)) {
+        avail = (uint64_t)st.ullAvailPhys;
+    }
+#elif defined(__linux__)
+    FILE *fp = fopen("/proc/meminfo", "r");
+    if (fp) {
+        char key[64];
+        unsigned long long kb = 0ULL;
+        while (fscanf(fp, "%63s %llu kB", key, &kb) == 2) {
+            if (strcmp(key, "MemAvailable:") == 0) {
+                avail = (uint64_t)kb * 1024ULL;
+                break;
+            }
+            int ch;
+            while ((ch = fgetc(fp)) != '\n' && ch != EOF) {}
+        }
+        fclose(fp);
+    }
+#endif
+    uint64_t budget = avail / 2ULL;
+    const uint64_t floor_b = 64ULL * 1024ULL * 1024ULL;
+    const uint64_t cap_b   = 4096ULL * 1024ULL * 1024ULL;
+    if (budget < floor_b) budget = floor_b;
+    if (budget > cap_b) budget = cap_b;
+    return (size_t)budget;
 }
 
 /* =========================================================================
@@ -744,10 +809,10 @@ static inline void dot8x2_f32_fast(
 __attribute__((noinline))
 #endif
 static int tiled_cce_fwd_8x2_range(
-    const float * restrict H,
-    const float * restrict E,
-    const int32_t * restrict targets,
-    float * restrict out_loss,
+    const float * JTECH_RESTRICT H,
+    const float * JTECH_RESTRICT E,
+    const int32_t * JTECH_RESTRICT targets,
+    float * JTECH_RESTRICT out_loss,
     int d,
     int V,
     int tile_V,
@@ -757,7 +822,7 @@ static int tiled_cce_fwd_8x2_range(
 ) {
     float stack_buf[8 * 512];
     float *heap_buf = NULL;
-    float * restrict tile_buf = stack_buf;
+    float * JTECH_RESTRICT tile_buf = stack_buf;
     if (tile_V > 512) {
         heap_buf = (float *)malloc((size_t)8 * (size_t)tile_V * sizeof(float));
         if (!heap_buf) return n_start;
@@ -766,14 +831,14 @@ static int tiled_cce_fwd_8x2_range(
 
     int n = n_start;
     for (; n + 7 < n_end; n += 8) {
-        const float * restrict h0 = H + (size_t)n * d;
-        const float * restrict h1 = H + (size_t)(n + 1) * d;
-        const float * restrict h2 = H + (size_t)(n + 2) * d;
-        const float * restrict h3 = H + (size_t)(n + 3) * d;
-        const float * restrict h4 = H + (size_t)(n + 4) * d;
-        const float * restrict h5 = H + (size_t)(n + 5) * d;
-        const float * restrict h6 = H + (size_t)(n + 6) * d;
-        const float * restrict h7 = H + (size_t)(n + 7) * d;
+        const float * JTECH_RESTRICT h0 = H + (size_t)n * d;
+        const float * JTECH_RESTRICT h1 = H + (size_t)(n + 1) * d;
+        const float * JTECH_RESTRICT h2 = H + (size_t)(n + 2) * d;
+        const float * JTECH_RESTRICT h3 = H + (size_t)(n + 3) * d;
+        const float * JTECH_RESTRICT h4 = H + (size_t)(n + 4) * d;
+        const float * JTECH_RESTRICT h5 = H + (size_t)(n + 5) * d;
+        const float * JTECH_RESTRICT h6 = H + (size_t)(n + 6) * d;
+        const float * JTECH_RESTRICT h7 = H + (size_t)(n + 7) * d;
         const float z_y0 = logit_scale * dot_f32_fast(h0, E + (size_t)targets[n] * d, d);
         const float z_y1 = logit_scale * dot_f32_fast(h1, E + (size_t)targets[n + 1] * d, d);
         const float z_y2 = logit_scale * dot_f32_fast(h2, E + (size_t)targets[n + 2] * d, d);
@@ -792,8 +857,8 @@ static int tiled_cce_fwd_8x2_range(
             float m_tile[8] = {-1e30f, -1e30f, -1e30f, -1e30f, -1e30f, -1e30f, -1e30f, -1e30f};
             int v = v0;
             for (; v + 1 < v1; v += 2) {
-                const float * restrict e0 = E + (size_t)v * d;
-                const float * restrict e1 = E + (size_t)(v + 1) * d;
+                const float * JTECH_RESTRICT e0 = E + (size_t)v * d;
+                const float * JTECH_RESTRICT e1 = E + (size_t)(v + 1) * d;
                 float z0[8], z1[8];
 #if defined(__aarch64__) || defined(_M_ARM64)
                 float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);

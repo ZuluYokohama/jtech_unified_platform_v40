@@ -6,22 +6,16 @@
  *   Core 2 (T2): Sigma0(a) + Maj(a, b, c) mod 2^32
  */
 #include "tri_machine_hal.h"
+#include "../qec_realtime/platform_compat.h"
+#include "../qec_realtime/simd16_hal.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
-#endif
-
-#if defined(__AVX512F__)
-#include <immintrin.h>
-#define HAS_AVX512 1
-#else
-#define HAS_AVX512 0
 #endif
 
 static inline uint32_t rotr32(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
@@ -36,16 +30,15 @@ static inline uint64_t xorshift64(uint64_t *s) {
     return (*s = x);
 }
 
-#if HAS_AVX512
-static inline __m512 v_boxplus3(__m512 a, __m512 b, __m512 v_alpha) {
-    const __m512i sbit = _mm512_set1_epi32(0x80000000);
-    const __m512i amsk = _mm512_set1_epi32(0x7FFFFFFF);
-    __m512i ia = _mm512_castps_si512(a), ib = _mm512_castps_si512(b);
-    __m512i sgn = _mm512_xor_si512(_mm512_and_si512(ia, sbit), _mm512_and_si512(ib, sbit));
-    __m512 ma = _mm512_castsi512_ps(_mm512_and_si512(ia, amsk));
-    __m512 mb = _mm512_castsi512_ps(_mm512_and_si512(ib, amsk));
-    __m512 mn = _mm512_mul_ps(v_alpha, _mm512_min_ps(ma, mb));
-    return _mm512_castsi512_ps(_mm512_or_si512(_mm512_castps_si512(mn), sgn));
+static inline v16f v_boxplus3(v16f a, v16f b, v16f v_alpha) {
+    const v16i sbit = v16i_set1(0x80000000U);
+    const v16i amsk = v16i_set1(0x7FFFFFFFU);
+    v16i ia = v16f_as_i(a), ib = v16f_as_i(b);
+    v16i sgn = v16i_xor(v16i_and(ia, sbit), v16i_and(ib, sbit));
+    v16f ma = v16i_as_f(v16i_and(ia, amsk));
+    v16f mb = v16i_as_f(v16i_and(ib, amsk));
+    v16f mn = v16f_mul(v_alpha, v16f_min(ma, mb));
+    return v16i_as_f(v16i_or(v16f_as_i(mn), sgn));
 }
 
 /* Exact 32x32 Bit-Packed GF(2) Linear-Clock Snap (Tier-3 OSD-0 Dual for SHA-256!):
@@ -112,7 +105,7 @@ static inline int gf2_snap_from_carry(
     uint32_t rhs = z_obs ^ carry_vec ^ S->const_nl;
     uint32_t xp = 0;
     for (int c = 0; c < 32; ++c) {
-        if (__builtin_parity(S->inv_rows[c] & rhs)) xp |= (1U << c);
+        if (jtech_parity32(S->inv_rows[c] & rhs)) xp |= (1U << c);
     }
     int n_comb = 1 << S->n_null;
     for (int m = 0; m < n_comb; ++m) {
@@ -153,12 +146,12 @@ static void run_telemetry_beacon_pass(
         0.60f, 0.65f, 0.70f, 0.75f, 0.80f, 0.85f, 0.55f, 0.72f,
         0.62f, 0.68f, 0.74f, 0.78f, 0.82f, 0.88f, 0.58f, 0.90f
     };
-    const __m512 v_gamma = _mm512_loadu_ps(GAMMA_16);
-    const __m512 v_1mg   = _mm512_sub_ps(_mm512_set1_ps(1.0f), v_gamma);
-    const __m512 v_alpha = _mm512_loadu_ps(ALPHA_16);
-    const __m512 v_big   = _mm512_set1_ps(1e20f);
-    const __m512 v_zero  = _mm512_setzero_ps();
-    const __m512 v_half  = _mm512_set1_ps(0.5f);
+    const v16f v_gamma = v16f_loadu(GAMMA_16);
+    const v16f v_1mg   = v16f_sub(v16f_set1(1.0f), v_gamma);
+    const v16f v_alpha = v16f_loadu(ALPHA_16);
+    const v16f v_big   = v16f_set1(1e20f);
+    const v16f v_zero  = v16f_zero();
+    const v16f v_half  = v16f_set1(0.5f);
     const int ROT[3] = { is_t2 ? 2 : 6, is_t2 ? 13 : 11, is_t2 ? 22 : 25 };
     LinearClockSolver LCS;
     build_linear_clock_solver(u_obs, v_obs, is_t2, &LCS);
@@ -168,25 +161,25 @@ static void run_telemetry_beacon_pass(
     res->lsb_match_bits = 0;
     res->x_best = 0;
 
-    __m512 x_prior[32];
+    v16f x_prior[32];
     for (int i = 0; i < 32; ++i) {
         if ((pinned_mask >> i) & 1U) {
             int pb = (pinned_vals >> i) & 1U;
-            x_prior[i] = _mm512_set1_ps(pb ? -16.0f : 16.0f);
+            x_prior[i] = v16f_set1(pb ? -16.0f : 16.0f);
         } else {
             float p_arr[16];
             for (int l = 0; l < 16; ++l)
                 p_arr[l] = ((float)(xorshift64(rng) & 0xFF) / 255.0f - 0.5f) * 0.8f;
-            x_prior[i] = _mm512_loadu_ps(p_arr);
+            x_prior[i] = v16f_loadu(p_arr);
         }
     }
 
-    __m512 c_f[33], c_b[33];
-    __m512 m_sig_to_add[32], m_add_to_sig[32];
-    __m512 m_nl_to_add[32],  m_add_to_nl[32];
-    __m512 m_sig_to_x[32][3];
+    v16f c_f[33], c_b[33];
+    v16f m_sig_to_add[32], m_add_to_sig[32];
+    v16f m_nl_to_add[32],  m_add_to_nl[32];
+    v16f m_sig_to_x[32][3];
     for (int i = 0; i <= 32; ++i) c_f[i] = c_b[i] = v_zero;
-    c_f[0] = _mm512_set1_ps(20.0f);
+    c_f[0] = v16f_set1(20.0f);
     for (int i = 0; i < 32; ++i) {
         m_sig_to_add[i] = m_add_to_sig[i] = m_nl_to_add[i] = m_add_to_nl[i] = v_zero;
         for (int k = 0; k < 3; ++k) m_sig_to_x[i][k] = v_zero;
@@ -194,76 +187,76 @@ static void run_telemetry_beacon_pass(
 
     static const int T0[4][4] = {{0,0,0,0}, {1,1,0,1}, {1,0,1,1}, {0,1,1,1}};
     static const int T1[4][4] = {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {1,1,1,1}};
-    __m512 post_x[32];
+    v16f post_x[32];
 
     for (int it = 0; it < n_iters; ++it) {
         for (int i = 0; i < 32; ++i) {
             int ub = (u_obs >> i) & 1, vb = (v_obs >> i) & 1;
-            __m512 from_nl = v_zero;
+            v16f from_nl = v_zero;
             if (is_t2) {
                 if (ub != vb) from_nl = m_add_to_nl[i];
             } else {
                 if (ub == 1 && vb == 0) from_nl = m_add_to_nl[i];
-                else if (ub == 0 && vb == 1) from_nl = _mm512_sub_ps(v_zero, m_add_to_nl[i]);
+                else if (ub == 0 && vb == 1) from_nl = v16f_sub(v_zero, m_add_to_nl[i]);
             }
 
             int c0 = (i - ROT[0] + 32) & 31;
             int c1 = (i - ROT[1] + 32) & 31;
             int c2 = (i - ROT[2] + 32) & 31;
-            __m512 tot = _mm512_add_ps(_mm512_add_ps(x_prior[i], from_nl),
-                                       _mm512_add_ps(m_sig_to_x[c0][0], _mm512_add_ps(m_sig_to_x[c1][1], m_sig_to_x[c2][2])));
+            v16f tot = v16f_add(v16f_add(x_prior[i], from_nl),
+                                v16f_add(m_sig_to_x[c0][0], v16f_add(m_sig_to_x[c1][1], m_sig_to_x[c2][2])));
             post_x[i] = tot;
 
-            __m512 x_to_nl = _mm512_sub_ps(tot, from_nl);
-            if (ub == vb) m_nl_to_add[i] = _mm512_set1_ps(ub ? -16.0f : 16.0f);
+            v16f x_to_nl = v16f_sub(tot, from_nl);
+            if (ub == vb) m_nl_to_add[i] = v16f_set1(ub ? -16.0f : 16.0f);
             else if (is_t2 || (ub == 1 && vb == 0)) m_nl_to_add[i] = x_to_nl;
-            else m_nl_to_add[i] = _mm512_sub_ps(v_zero, x_to_nl);
+            else m_nl_to_add[i] = v16f_sub(v_zero, x_to_nl);
         }
 
         for (int j = 0; j < 32; ++j) {
-            __m512 qx[3];
-            for (int k = 0; k < 3; ++k) qx[k] = _mm512_sub_ps(post_x[(j + ROT[k]) & 31], m_sig_to_x[j][k]);
-            __m512 new_s = v_boxplus3(v_boxplus3(qx[0], qx[1], v_alpha), qx[2], v_alpha);
-            m_sig_to_add[j] = _mm512_fmadd_ps(v_gamma, m_sig_to_add[j], _mm512_mul_ps(v_1mg, new_s));
+            v16f qx[3];
+            for (int k = 0; k < 3; ++k) qx[k] = v16f_sub(post_x[(j + ROT[k]) & 31], m_sig_to_x[j][k]);
+            v16f new_s = v_boxplus3(v_boxplus3(qx[0], qx[1], v_alpha), qx[2], v_alpha);
+            m_sig_to_add[j] = v16f_fmadd(v_gamma, m_sig_to_add[j], v16f_mul(v_1mg, new_s));
 
-            __m512 a_in = m_add_to_sig[j];
-            m_sig_to_x[j][0] = _mm512_fmadd_ps(v_gamma, m_sig_to_x[j][0], _mm512_mul_ps(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[1], v_alpha), qx[2], v_alpha)));
-            m_sig_to_x[j][1] = _mm512_fmadd_ps(v_gamma, m_sig_to_x[j][1], _mm512_mul_ps(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[0], v_alpha), qx[2], v_alpha)));
-            m_sig_to_x[j][2] = _mm512_fmadd_ps(v_gamma, m_sig_to_x[j][2], _mm512_mul_ps(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[0], v_alpha), qx[1], v_alpha)));
+            v16f a_in = m_add_to_sig[j];
+            m_sig_to_x[j][0] = v16f_fmadd(v_gamma, m_sig_to_x[j][0], v16f_mul(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[1], v_alpha), qx[2], v_alpha)));
+            m_sig_to_x[j][1] = v16f_fmadd(v_gamma, m_sig_to_x[j][1], v16f_mul(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[0], v_alpha), qx[2], v_alpha)));
+            m_sig_to_x[j][2] = v16f_fmadd(v_gamma, m_sig_to_x[j][2], v16f_mul(v_1mg, v_boxplus3(v_boxplus3(a_in, qx[0], v_alpha), qx[1], v_alpha)));
         }
 
         for (int i = 0; i < 32; ++i) {
             const int (*T)[4] = ((z_obs >> i) & 1) ? T1 : T0;
-            __m512 c0o = v_big, c1o = v_big, c0i = v_big, c1i = v_big;
-            __m512 s0 = v_big, s1 = v_big, nl0 = v_big, nl1 = v_big;
+            v16f c0o = v_big, c1o = v_big, c0i = v_big, c1i = v_big;
+            v16f s0 = v_big, s1 = v_big, nl0 = v_big, nl1 = v_big;
             for (int k = 0; k < 4; ++k) {
-                __m512 es  = T[k][0] ? m_sig_to_add[i] : _mm512_sub_ps(v_zero, m_sig_to_add[i]);
-                __m512 enl = T[k][1] ? m_nl_to_add[i]  : _mm512_sub_ps(v_zero, m_nl_to_add[i]);
-                __m512 eci = T[k][2] ? c_f[i]          : _mm512_sub_ps(v_zero, c_f[i]);
-                __m512 eco = (i < 31) ? (T[k][3] ? c_b[i + 1] : _mm512_sub_ps(v_zero, c_b[i + 1])) : v_zero;
+                v16f es  = T[k][0] ? m_sig_to_add[i] : v16f_sub(v_zero, m_sig_to_add[i]);
+                v16f enl = T[k][1] ? m_nl_to_add[i]  : v16f_sub(v_zero, m_nl_to_add[i]);
+                v16f eci = T[k][2] ? c_f[i]          : v16f_sub(v_zero, c_f[i]);
+                v16f eco = (i < 31) ? (T[k][3] ? c_b[i + 1] : v16f_sub(v_zero, c_b[i + 1])) : v_zero;
 
-                __m512 en_co = _mm512_mul_ps(v_half, _mm512_add_ps(_mm512_add_ps(es, enl), eci));
-                __m512 en_ci = _mm512_mul_ps(v_half, _mm512_add_ps(_mm512_add_ps(es, enl), eco));
-                __m512 en_s  = _mm512_mul_ps(v_half, _mm512_add_ps(enl, _mm512_add_ps(eci, eco)));
-                __m512 en_nl = _mm512_mul_ps(v_half, _mm512_add_ps(es,  _mm512_add_ps(eci, eco)));
+                v16f en_co = v16f_mul(v_half, v16f_add(v16f_add(es, enl), eci));
+                v16f en_ci = v16f_mul(v_half, v16f_add(v16f_add(es, enl), eco));
+                v16f en_s  = v16f_mul(v_half, v16f_add(enl, v16f_add(eci, eco)));
+                v16f en_nl = v16f_mul(v_half, v16f_add(es,  v16f_add(eci, eco)));
 
-                if (T[k][3] == 0) c0o = _mm512_min_ps(c0o, en_co); else c1o = _mm512_min_ps(c1o, en_co);
-                if (T[k][2] == 0) c0i = _mm512_min_ps(c0i, en_ci); else c1i = _mm512_min_ps(c1i, en_ci);
-                if (T[k][0] == 0) s0  = _mm512_min_ps(s0,  en_s);  else s1  = _mm512_min_ps(s1,  en_s);
-                if (T[k][1] == 0) nl0 = _mm512_min_ps(nl0, en_nl); else nl1 = _mm512_min_ps(nl1, en_nl);
+                if (T[k][3] == 0) c0o = v16f_min(c0o, en_co); else c1o = v16f_min(c1o, en_co);
+                if (T[k][2] == 0) c0i = v16f_min(c0i, en_ci); else c1i = v16f_min(c1i, en_ci);
+                if (T[k][0] == 0) s0  = v16f_min(s0,  en_s);  else s1  = v16f_min(s1,  en_s);
+                if (T[k][1] == 0) nl0 = v16f_min(nl0, en_nl); else nl1 = v16f_min(nl1, en_nl);
             }
-            if (i < 31) c_f[i + 1] = _mm512_fmadd_ps(v_gamma, c_f[i + 1], _mm512_mul_ps(v_1mg, _mm512_sub_ps(c1o, c0o)));
-            if (i > 0)  c_b[i]     = _mm512_fmadd_ps(v_gamma, c_b[i],     _mm512_mul_ps(v_1mg, _mm512_sub_ps(c1i, c0i)));
-            m_add_to_sig[i] = _mm512_fmadd_ps(v_gamma, m_add_to_sig[i], _mm512_mul_ps(v_1mg, _mm512_sub_ps(s1, s0)));
-            m_add_to_nl[i]  = _mm512_fmadd_ps(v_gamma, m_add_to_nl[i],  _mm512_mul_ps(v_1mg, _mm512_sub_ps(nl1, nl0)));
+            if (i < 31) c_f[i + 1] = v16f_fmadd(v_gamma, c_f[i + 1], v16f_mul(v_1mg, v16f_sub(c1o, c0o)));
+            if (i > 0)  c_b[i]     = v16f_fmadd(v_gamma, c_b[i],     v16f_mul(v_1mg, v16f_sub(c1i, c0i)));
+            m_add_to_sig[i] = v16f_fmadd(v_gamma, m_add_to_sig[i], v16f_mul(v_1mg, v16f_sub(s1, s0)));
+            m_add_to_nl[i]  = v16f_fmadd(v_gamma, m_add_to_nl[i],  v16f_mul(v_1mg, v16f_sub(nl1, nl0)));
         }
 
         if ((it & 3) == 3 || it == n_iters - 1) {
             uint32_t x_hat[16] = {0}, c_hat[16] = {0};
             for (int i = 0; i < 32; ++i) {
-                uint16_t mx = (uint16_t)_mm512_cmp_ps_mask(post_x[i], v_zero, _CMP_LT_OQ);
-                __m512 c_post = (i > 0) ? _mm512_add_ps(c_f[i], c_b[i]) : _mm512_set1_ps(20.0f);
-                uint16_t mc = (i > 0) ? (uint16_t)_mm512_cmp_ps_mask(c_post, v_zero, _CMP_LT_OQ) : 0;
+                uint16_t mx = (uint16_t)v16f_cmp_lt_mask(post_x[i], v_zero);
+                v16f c_post = (i > 0) ? v16f_add(c_f[i], c_b[i]) : v16f_set1(20.0f);
+                uint16_t mc = (i > 0) ? (uint16_t)v16f_cmp_lt_mask(c_post, v_zero) : 0;
                 for (int l = 0; l < 16; ++l) {
                     if ((mx >> l) & 1u) x_hat[l] |= (1U << i);
                     if ((mc >> l) & 1u) c_hat[l] |= (1U << i);
@@ -289,8 +282,8 @@ static void run_telemetry_beacon_pass(
                     res->score = -1000.0f;
                     return;
                 }
-                int hd = __builtin_popcount(diff);
-                int lsb = __builtin_ctz(diff);
+                int hd = jtech_popcnt32(diff);
+                int lsb = jtech_ctz32(diff);
                 if (hd < res->min_drift || (hd == res->min_drift && lsb > res->lsb_match_bits)) {
                     res->min_drift = hd;
                     res->lsb_match_bits = lsb;
@@ -303,7 +296,7 @@ static void run_telemetry_beacon_pass(
     float mean_abs_conf = 0.0f;
     for (int i = 0; i < 32; ++i) {
         float tmp[16];
-        _mm512_storeu_ps(tmp, post_x[i]);
+        v16f_storeu(tmp, post_x[i]);
         float s = 0.0f;
         for (int l = 2; l < 14; ++l) s += tmp[l];
         res->post_mean[i] = s / 12.0f;
@@ -393,8 +386,7 @@ static void benchmark_v34_core(int is_t2, const char *label, int n_threads) {
 #if defined(_OPENMP)
     omp_set_num_threads(n_threads);
 #endif
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double t0 = jtech_now_sec();
 
     #pragma omp parallel for reduction(+:beam2_solved,beam4_solved) schedule(dynamic, 4)
     for (int s = 0; s < n_tests; ++s) {
@@ -418,22 +410,19 @@ static void benchmark_v34_core(int is_t2, const char *label, int n_threads) {
         }
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ms = ((t1.tv_sec - t0.tv_sec) * 1e3) + ((t1.tv_nsec - t0.tv_nsec) * 1e-6);
+    double t1 = jtech_now_sec();
+    double ms = (t1 - t0) * 1e3;
     printf("V34_TELEMETRY_BEAM_%s[thr=%d]: tests=%d (32/32 BLIND) | Beam-2=%d (%.2f%%) | Beam-4=%d (%.2f%%) | avg=%.3fms/inst\n",
            label, n_threads, n_tests,
            beam2_solved, 100.0 * beam2_solved / n_tests,
            beam4_solved, 100.0 * beam4_solved / n_tests,
            ms / n_tests);
 }
-#endif
 
 int main(int argc, char **argv) {
     int n_threads = (argc > 1) ? atoi(argv[1]) : 2;
-#if HAS_AVX512
     printf("=== V34 TELEMETRY-BEACON CROSS-CLOCK DRIFT ALIGNMENT (100%% BLIND 32/32 NONLINEAR SHA-256) ===\n");
     benchmark_v34_core(0, "T1_SIGMA1_CH ", n_threads);
     benchmark_v34_core(1, "T2_SIGMA0_MAJ", n_threads);
-#endif
     return 0;
 }

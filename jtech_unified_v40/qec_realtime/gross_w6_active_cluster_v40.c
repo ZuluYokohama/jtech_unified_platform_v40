@@ -8,23 +8,17 @@
  *   - OpenMP Multi-Core Scaling across 1,024 continuous 100-round streams (= 102,400 rounds/p!)
  */
 #include "tri_machine_hal.h"
+#include "platform_compat.h"
+#include "simd16_hal.h"
 #include "gross144_w6_rough_dem.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
-#endif
-
-#if defined(__AVX512F__)
-#include <immintrin.h>
-#define HAS_AVX512 1
-#else
-#define HAS_AVX512 0
 #endif
 
 static inline uint64_t xorshift64(uint64_t *s) {
@@ -46,7 +40,7 @@ static int cmp_llr_asc(const void *a, const void *b) {
 
 static inline int ctz_432(const uint64_t w[7]) {
     for (int i = 0; i < 7; ++i) {
-        if (w[i]) return (i << 6) + __builtin_ctzll(w[i]);
+        if (w[i]) return (i << 6) + jtech_ctz64(w[i]);
     }
     return -1;
 }
@@ -153,19 +147,18 @@ solved:
     }
 }
 
-#if HAS_AVX512
 /* =========================================================================
- * Tier 1: 16-Stream Lockstep AVX-512 Fast-Path BP over W=6 (432 detectors)
+ * Tier 1: 16-Stream Lockstep SIMD16 Fast-Path BP over W=6 (432 detectors)
  * ========================================================================= */
 
 /* =========================================================================
- * v40 Active-Cluster Subgraph Tier-1 16-Stream AVX-512 BP!
+ * v40 Active-Cluster Subgraph Tier-1 16-Stream SIMD16 BP!
  * Instead of looping over ALL 432 checks and ALL 4,176 variables (16,344 edges)
  * when >85% of detectors are zero, dynamically extracts the exact active cluster:
  *   1. Active detectors `act_c` where (det_mask[c] & run_lanes_mask) != 0
  *   2. Active variables `act_v` incident to `act_c` (1-hop frontier)
  *   3. Coupled boundary checks `sub_c` incident to `act_v` (exact 2-hop subgraph!)
- * Runs 16-way AVX-512 Min-Sum BP ONLY over `(sub_c, act_v)`, keeping all idle
+ * Runs 16-way SIMD16 Min-Sum BP ONLY over `(sub_c, act_v)`, keeping all idle
  * variables at their exact prior `llr0` — mathematically identical to full-graph
  * BP on isolated clusters, with a 3x-8x real-time speedup!
  * ========================================================================= */
@@ -176,16 +169,16 @@ static int decode_w6_tier1_16way_active_cluster(
     uint16_t run_lanes_mask,
     float alpha,
     int max_iter,
-    __m512 *q_msg,
-    __m512 *r_msg,
-    __m512 *post_v,
+    v16f *q_msg,
+    v16f *r_msg,
+    v16f *post_v,
     uint16_t ehat_mask[W6_N]
 ) {
-    const __m512 v_zero = _mm512_setzero_ps();
-    const __m512 v_alpha = _mm512_set1_ps(alpha);
-    const __m512 v_big = _mm512_set1_ps(1e30f);
-    const __m512i v_signbit = _mm512_set1_epi32(0x80000000);
-    const __m512i v_absmask = _mm512_set1_epi32(0x7FFFFFFF);
+    const v16f v_zero = v16f_zero();
+    const v16f v_alpha = v16f_set1(alpha);
+    const v16f v_big = v16f_set1(1e30f);
+    const v16i v_signbit = v16i_set1(0x80000000U);
+    const v16i v_absmask = v16i_set1(0x7FFFFFFFU);
 
     uint16_t active_lanes = 0;
     uint16_t trig_c[W6_M];
@@ -217,7 +210,7 @@ static int decode_w6_tier1_16way_active_cluster(
                 for (int w = 0; w < 7; ++w) {
                     uint64_t bits = W6_H_COL[v][w];
                     while (bits) {
-                        int c2 = (w << 6) + __builtin_ctzll(bits);
+                        int c2 = (w << 6) + jtech_ctz64(bits);
                         if (!c_seen[c2]) { c_seen[c2] = 1; act_c[n_ac++] = (uint16_t)c2; }
                         bits &= bits - 1;
                     }
@@ -232,7 +225,7 @@ static int decode_w6_tier1_16way_active_cluster(
         for (uint32_t p = W6_C_PTR[c]; p < W6_C_PTR[c + 1]; ++p) {
             uint32_t ei = W6_C_EDGES[p];
             int v = W6_EDGE_V[ei];
-            q_msg[ei] = _mm512_set1_ps((v < n_active_v) ? llr0_arr[v] : 1e6f);
+            q_msg[ei] = v16f_set1((v < n_active_v) ? llr0_arr[v] : 1e6f);
             r_msg[ei] = v_zero;
         }
     }
@@ -245,39 +238,40 @@ static int decode_w6_tier1_16way_active_cluster(
         for (int i = 0; i < n_ac; ++i) {
             int c = act_c[i];
             uint32_t p0 = W6_C_PTR[c], p1 = W6_C_PTR[c + 1];
-            __m512i tot_sign = _mm512_maskz_set1_epi32((__mmask16)det_mask[c], 0x80000000);
-            __m512 min1 = v_big, min2 = v_big;
+            v16i tot_sign = v16i_maskz_set1((v16mask)det_mask[c], 0x80000000U);
+            v16f min1 = v_big, min2 = v_big;
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                tot_sign = _mm512_xor_si512(tot_sign, _mm512_and_si512(vi, v_signbit));
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __mmask16 lt1 = _mm512_cmp_ps_mask(av, min1, _CMP_LT_OQ);
-                min2 = _mm512_mask_mov_ps(_mm512_min_ps(min2, av), lt1, min1);
-                min1 = _mm512_mask_mov_ps(min1, lt1, av);
+                v16i vi = v16f_as_i(q_msg[ei]);
+                tot_sign = v16i_xor(tot_sign, v16i_and(vi, v_signbit));
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond lt1 = v16f_cmp_lt_cond(av, min1);
+                min2 = v16f_select(lt1, min1, v16f_min(min2, av));
+                min1 = v16f_select(lt1, av, min1);
             }
-            __m512 m1a = _mm512_mul_ps(v_alpha, min1);
-            __m512 m2a = _mm512_mul_ps(v_alpha, min2);
+            v16f m1a = v16f_mul(v_alpha, min1);
+            v16f m2a = v16f_mul(v_alpha, min2);
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                __m512i sgn = _mm512_and_si512(vi, v_signbit);
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __m512 mag = _mm512_mask_mov_ps(m1a, _mm512_cmp_ps_mask(av, min1, _CMP_EQ_OQ), m2a);
-                r_msg[ei] = _mm512_castsi512_ps(_mm512_or_si512(_mm512_castps_si512(mag), _mm512_xor_si512(tot_sign, sgn)));
+                v16i vi = v16f_as_i(q_msg[ei]);
+                v16i sgn = v16i_and(vi, v_signbit);
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond eq1 = v16f_cmp_eq_cond(av, min1);
+                v16f mag = v16f_select(eq1, m2a, m1a);
+                r_msg[ei] = v16i_as_f(v16i_or(v16f_as_i(mag), v16i_xor(tot_sign, sgn)));
             }
         }
 
         for (int i = 0; i < n_av; ++i) {
             int v = act_v[i];
-            __m512 s = _mm512_set1_ps(llr0_arr[v]);
+            v16f s = v16f_set1(llr0_arr[v]);
             uint32_t p0 = W6_V_PTR[v], p1 = W6_V_PTR[v + 1];
-            for (uint32_t p = p0; p < p1; ++p) s = _mm512_add_ps(s, r_msg[W6_V_EDGES[p]]);
+            for (uint32_t p = p0; p < p1; ++p) s = v16f_add(s, r_msg[W6_V_EDGES[p]]);
             post_v[v] = s;
-            cur_ehat[v] = (uint16_t)_mm512_cmp_ps_mask(s, v_zero, _CMP_LT_OQ);
+            cur_ehat[v] = (uint16_t)v16_cond_to_mask(v16f_cmp_lt_cond(s, v_zero));
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_V_EDGES[p];
-                q_msg[ei] = _mm512_sub_ps(s, r_msg[ei]);
+                q_msg[ei] = v16f_sub(s, r_msg[ei]);
             }
         }
 
@@ -308,16 +302,16 @@ static int decode_w6_tier1_16way(
     uint16_t run_lanes_mask,
     float alpha,
     int max_iter,
-    __m512 *q_msg,
-    __m512 *r_msg,
-    __m512 *post_v,
+    v16f *q_msg,
+    v16f *r_msg,
+    v16f *post_v,
     uint16_t ehat_mask[W6_N]
 ) {
-    const __m512 v_zero = _mm512_setzero_ps();
-    const __m512 v_alpha = _mm512_set1_ps(alpha);
-    const __m512 v_big = _mm512_set1_ps(1e30f);
-    const __m512i v_signbit = _mm512_set1_epi32(0x80000000);
-    const __m512i v_absmask = _mm512_set1_epi32(0x7FFFFFFF);
+    const v16f v_zero = v16f_zero();
+    const v16f v_alpha = v16f_set1(alpha);
+    const v16f v_big = v16f_set1(1e30f);
+    const v16i v_signbit = v16i_set1(0x80000000U);
+    const v16i v_absmask = v16i_set1(0x7FFFFFFFU);
 
     uint16_t active_lanes = 0;
     for (int c = 0; c < W6_M; ++c) active_lanes |= (uint16_t)(det_mask[c] & run_lanes_mask);
@@ -325,7 +319,7 @@ static int decode_w6_tier1_16way(
     if (!active_lanes) return 0xFFFF;
 
     for (int v = 0; v < W6_N; ++v) {
-        __m512 vl = _mm512_set1_ps((v < n_active_v) ? llr0_arr[v] : 1e6f);
+        v16f vl = v16f_set1((v < n_active_v) ? llr0_arr[v] : 1e6f);
         for (uint32_t k = W6_V_PTR[v]; k < W6_V_PTR[v + 1]; ++k) {
             uint32_t ei = W6_V_EDGES[k];
             q_msg[ei] = vl;
@@ -338,40 +332,41 @@ static int decode_w6_tier1_16way(
     for (int it = 0; it < max_iter && active_lanes; ++it) {
         for (int c = 0; c < W6_M; ++c) {
             uint32_t p0 = W6_C_PTR[c], p1 = W6_C_PTR[c + 1];
-            __m512i tot_sign = _mm512_maskz_set1_epi32((__mmask16)det_mask[c], 0x80000000);
-            __m512 min1 = v_big, min2 = v_big;
+            v16i tot_sign = v16i_maskz_set1((v16mask)det_mask[c], 0x80000000U);
+            v16f min1 = v_big, min2 = v_big;
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                tot_sign = _mm512_xor_si512(tot_sign, _mm512_and_si512(vi, v_signbit));
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __mmask16 lt1 = _mm512_cmp_ps_mask(av, min1, _CMP_LT_OQ);
-                min2 = _mm512_mask_mov_ps(_mm512_min_ps(min2, av), lt1, min1);
-                min1 = _mm512_mask_mov_ps(min1, lt1, av);
+                v16i vi = v16f_as_i(q_msg[ei]);
+                tot_sign = v16i_xor(tot_sign, v16i_and(vi, v_signbit));
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond lt1 = v16f_cmp_lt_cond(av, min1);
+                min2 = v16f_select(lt1, min1, v16f_min(min2, av));
+                min1 = v16f_select(lt1, av, min1);
             }
-            __m512 m1a = _mm512_mul_ps(v_alpha, min1);
-            __m512 m2a = _mm512_mul_ps(v_alpha, min2);
+            v16f m1a = v16f_mul(v_alpha, min1);
+            v16f m2a = v16f_mul(v_alpha, min2);
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                __m512i sgn = _mm512_and_si512(vi, v_signbit);
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __m512 mag = _mm512_mask_mov_ps(m1a, _mm512_cmp_ps_mask(av, min1, _CMP_EQ_OQ), m2a);
-                r_msg[ei] = _mm512_castsi512_ps(_mm512_or_si512(_mm512_castps_si512(mag), _mm512_xor_si512(tot_sign, sgn)));
+                v16i vi = v16f_as_i(q_msg[ei]);
+                v16i sgn = v16i_and(vi, v_signbit);
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond eq1 = v16f_cmp_eq_cond(av, min1);
+                v16f mag = v16f_select(eq1, m2a, m1a);
+                r_msg[ei] = v16i_as_f(v16i_or(v16f_as_i(mag), v16i_xor(tot_sign, sgn)));
             }
         }
 
         uint16_t cur_ehat[W6_N];
         for (int v = 0; v < W6_N; ++v) {
             float l0 = (v < n_active_v) ? llr0_arr[v] : 1e6f;
-            __m512 s = _mm512_set1_ps(l0);
+            v16f s = v16f_set1(l0);
             uint32_t p0 = W6_V_PTR[v], p1 = W6_V_PTR[v + 1];
-            for (uint32_t p = p0; p < p1; ++p) s = _mm512_add_ps(s, r_msg[W6_V_EDGES[p]]);
+            for (uint32_t p = p0; p < p1; ++p) s = v16f_add(s, r_msg[W6_V_EDGES[p]]);
             post_v[v] = s;
-            cur_ehat[v] = (v < n_active_v) ? (uint16_t)_mm512_cmp_ps_mask(s, v_zero, _CMP_LT_OQ) : 0;
+            cur_ehat[v] = (v < n_active_v) ? (uint16_t)v16_cond_to_mask(v16f_cmp_lt_cond(s, v_zero)) : 0;
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_V_EDGES[p];
-                q_msg[ei] = _mm512_sub_ps(s, r_msg[ei]);
+                q_msg[ei] = v16f_sub(s, r_msg[ei]);
             }
         }
 
@@ -399,8 +394,8 @@ static int decode_w6_tier2_relay_16lanes(
     const float llr0_arr[W6_N],
     int n_active_v,
     int max_iter,
-    __m512 *q_msg,
-    __m512 *r_msg,
+    v16f *q_msg,
+    v16f *r_msg,
     uint8_t e_hat_out[W6_N],
     float post_llr_out[W6_N]
 ) {
@@ -412,20 +407,20 @@ static int decode_w6_tier2_relay_16lanes(
         0.60f, 0.65f, 0.70f, 0.75f, 0.80f, 0.85f, 0.55f, 0.72f,
         0.62f, 0.68f, 0.74f, 0.78f, 0.82f, 0.88f, 0.58f, 0.90f
     };
-    const __m512 v_gamma = _mm512_loadu_ps(GAMMA_16);
-    const __m512 v_1mg   = _mm512_sub_ps(_mm512_set1_ps(1.0f), v_gamma);
-    const __m512 v_alpha = _mm512_loadu_ps(ALPHA_16);
-    const __m512 v_zero  = _mm512_setzero_ps();
-    const __m512 v_big   = _mm512_set1_ps(1e30f);
-    const __m512i v_signbit = _mm512_set1_epi32(0x80000000);
-    const __m512i v_absmask = _mm512_set1_epi32(0x7FFFFFFF);
+    const v16f v_gamma = v16f_loadu(GAMMA_16);
+    const v16f v_1mg   = v16f_sub(v16f_set1(1.0f), v_gamma);
+    const v16f v_alpha = v16f_loadu(ALPHA_16);
+    const v16f v_zero  = v16f_zero();
+    const v16f v_big   = v16f_set1(1e30f);
+    const v16i v_signbit = v16i_set1(0x80000000U);
+    const v16i v_absmask = v16i_set1(0x7FFFFFFFU);
 
     uint16_t syn16[W6_M];
     for (int c = 0; c < W6_M; ++c) {
         syn16[c] = ((det_bits[c >> 6] >> (c & 63)) & 1ULL) ? 0xFFFF : 0x0000;
     }
 
-    __m512 llr_init[W6_N];
+    v16f llr_init[W6_N];
     for (int v = 0; v < W6_N; ++v) {
         if (v < n_active_v) {
             float pert[16];
@@ -436,9 +431,9 @@ static int decode_w6_tier2_relay_16lanes(
                 float d = ((float)(x & 0xFF) / 255.0f - 0.5f) * 0.30f;
                 pert[l] = llr0_arr[v] + d;
             }
-            llr_init[v] = _mm512_loadu_ps(pert);
+            llr_init[v] = v16f_loadu(pert);
         } else {
-            llr_init[v] = _mm512_set1_ps(1e6f);
+            llr_init[v] = v16f_set1(1e6f);
         }
         for (uint32_t k = W6_V_PTR[v]; k < W6_V_PTR[v + 1]; ++k) {
             uint32_t ei = W6_V_EDGES[k];
@@ -450,45 +445,46 @@ static int decode_w6_tier2_relay_16lanes(
     uint16_t conv_lanes = 0;
     float best_energy = 1e30f;
     int best_lane = -1;
-    __m512 post_v[W6_N];
+    v16f post_v[W6_N];
 
     for (int it = 0; it < max_iter; ++it) {
         for (int c = 0; c < W6_M; ++c) {
             uint32_t p0 = W6_C_PTR[c], p1 = W6_C_PTR[c + 1];
-            __m512i tot_sign = _mm512_maskz_set1_epi32((__mmask16)syn16[c], 0x80000000);
-            __m512 min1 = v_big, min2 = v_big;
+            v16i tot_sign = v16i_maskz_set1((v16mask)syn16[c], 0x80000000U);
+            v16f min1 = v_big, min2 = v_big;
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                tot_sign = _mm512_xor_si512(tot_sign, _mm512_and_si512(vi, v_signbit));
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __mmask16 lt1 = _mm512_cmp_ps_mask(av, min1, _CMP_LT_OQ);
-                min2 = _mm512_mask_mov_ps(_mm512_min_ps(min2, av), lt1, min1);
-                min1 = _mm512_mask_mov_ps(min1, lt1, av);
+                v16i vi = v16f_as_i(q_msg[ei]);
+                tot_sign = v16i_xor(tot_sign, v16i_and(vi, v_signbit));
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond lt1 = v16f_cmp_lt_cond(av, min1);
+                min2 = v16f_select(lt1, min1, v16f_min(min2, av));
+                min1 = v16f_select(lt1, av, min1);
             }
-            __m512 m1a = _mm512_mul_ps(v_alpha, min1);
-            __m512 m2a = _mm512_mul_ps(v_alpha, min2);
+            v16f m1a = v16f_mul(v_alpha, min1);
+            v16f m2a = v16f_mul(v_alpha, min2);
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_C_EDGES[p];
-                __m512i vi = _mm512_castps_si512(q_msg[ei]);
-                __m512i sgn = _mm512_and_si512(vi, v_signbit);
-                __m512 av = _mm512_castsi512_ps(_mm512_and_si512(vi, v_absmask));
-                __m512 mag = _mm512_mask_mov_ps(m1a, _mm512_cmp_ps_mask(av, min1, _CMP_EQ_OQ), m2a);
-                __m512 r_new = _mm512_castsi512_ps(_mm512_or_si512(_mm512_castps_si512(mag), _mm512_xor_si512(tot_sign, sgn)));
-                r_msg[ei] = _mm512_fmadd_ps(v_gamma, r_msg[ei], _mm512_mul_ps(v_1mg, r_new));
+                v16i vi = v16f_as_i(q_msg[ei]);
+                v16i sgn = v16i_and(vi, v_signbit);
+                v16f av = v16i_as_f(v16i_and(vi, v_absmask));
+                v16cond eq1 = v16f_cmp_eq_cond(av, min1);
+                v16f mag = v16f_select(eq1, m2a, m1a);
+                v16f r_new = v16i_as_f(v16i_or(v16f_as_i(mag), v16i_xor(tot_sign, sgn)));
+                r_msg[ei] = v16f_fmadd(v_gamma, r_msg[ei], v16f_mul(v_1mg, r_new));
             }
         }
 
         uint16_t cur_ehat[W6_N];
         for (int v = 0; v < W6_N; ++v) {
-            __m512 s = llr_init[v];
+            v16f s = llr_init[v];
             uint32_t p0 = W6_V_PTR[v], p1 = W6_V_PTR[v + 1];
-            for (uint32_t p = p0; p < p1; ++p) s = _mm512_add_ps(s, r_msg[W6_V_EDGES[p]]);
+            for (uint32_t p = p0; p < p1; ++p) s = v16f_add(s, r_msg[W6_V_EDGES[p]]);
             post_v[v] = s;
-            cur_ehat[v] = (v < n_active_v) ? (uint16_t)_mm512_cmp_ps_mask(s, v_zero, _CMP_LT_OQ) : 0;
+            cur_ehat[v] = (v < n_active_v) ? (uint16_t)v16_cond_to_mask(v16f_cmp_lt_cond(s, v_zero)) : 0;
             for (uint32_t p = p0; p < p1; ++p) {
                 uint32_t ei = W6_V_EDGES[p];
-                q_msg[ei] = _mm512_sub_ps(s, r_msg[ei]);
+                q_msg[ei] = v16f_sub(s, r_msg[ei]);
             }
         }
 
@@ -514,7 +510,7 @@ static int decode_w6_tier2_relay_16lanes(
                 }
             }
             conv_lanes |= ok_now;
-            if (__builtin_popcount((unsigned)conv_lanes) >= 4 && it >= 6) break;
+            if (jtech_popcnt32((uint32_t)conv_lanes) >= 4 && it >= 6) break;
         }
     }
 
@@ -522,12 +518,11 @@ static int decode_w6_tier2_relay_16lanes(
 
     for (int v = 0; v < n_active_v; ++v) {
         float tmp[16];
-        _mm512_storeu_ps(tmp, post_v[v]);
+        v16f_storeu(tmp, post_v[v]);
         post_llr_out[v] = 0.25f * (tmp[4] + tmp[6] + tmp[8] + tmp[10]);
     }
     return 0;
 }
-#endif
 
 int main(int argc, char **argv) {
     double p_phys = (argc > 1) ? atof(argv[1]) : 0.001;
@@ -561,19 +556,17 @@ int main(int argc, char **argv) {
     int syn_viol = 0, stream_log_errs = 0;
     int t1_wins = 0, t2_relay = 0, t3_osd = 0;
 
-    struct timespec ts0, ts1;
-    clock_gettime(CLOCK_MONOTONIC, &ts0);
+    double t0 = jtech_now_sec();
 
-#if HAS_AVX512
     #pragma omp parallel reduction(+:syn_viol,stream_log_errs,t1_wins,t2_relay,t3_osd)
     {
         HadukennArena arena;
-        hadukenn_arena_init(&arena, 8388608); /* 8 MiB thread-local ZMM arena */
-        __m512 *q1 = (__m512 *)hadukenn_arena_alloc(&arena, W6_E * sizeof(__m512));
-        __m512 *r1 = (__m512 *)hadukenn_arena_alloc(&arena, W6_E * sizeof(__m512));
-        __m512 *p1 = (__m512 *)hadukenn_arena_alloc(&arena, W6_N * sizeof(__m512));
-        __m512 *q2 = (__m512 *)hadukenn_arena_alloc(&arena, W6_E * sizeof(__m512));
-        __m512 *r2 = (__m512 *)hadukenn_arena_alloc(&arena, W6_E * sizeof(__m512));
+        hadukenn_arena_init(&arena, 8388608); /* 8 MiB thread-local 16-lane SIMD arena */
+        v16f *q1 = (v16f *)hadukenn_arena_alloc(&arena, W6_E * sizeof(v16f));
+        v16f *r1 = (v16f *)hadukenn_arena_alloc(&arena, W6_E * sizeof(v16f));
+        v16f *p1 = (v16f *)hadukenn_arena_alloc(&arena, W6_N * sizeof(v16f));
+        v16f *q2 = (v16f *)hadukenn_arena_alloc(&arena, W6_E * sizeof(v16f));
+        v16f *r2 = (v16f *)hadukenn_arena_alloc(&arena, W6_E * sizeof(v16f));
 
         #pragma omp for schedule(dynamic, 2)
         for (int b = 0; b < stream_batches; ++b) {
@@ -598,7 +591,7 @@ int main(int argc, char **argv) {
                         if (lm) {
                             uint16_t tmp = m;
                             while (tmp) {
-                                int lane = __builtin_ctz((unsigned)tmp);
+                                int lane = jtech_ctz32((uint32_t)tmp);
                                 true_lf[lane] ^= lm;
                                 tmp &= (uint16_t)(tmp - 1);
                             }
@@ -606,7 +599,7 @@ int main(int argc, char **argv) {
                         for (int w = 0; w < 7; ++w) {
                             uint64_t bits = W6_H_COL[v][w];
                             while (bits) {
-                                int d = (w << 6) + __builtin_ctzll(bits);
+                                int d = (w << 6) + jtech_ctz64(bits);
                                 int dr = d / 72, dc = d % 72;
                                 det_stream[r + dr][dc] ^= m;
                                 bits &= bits - 1;
@@ -643,7 +636,7 @@ int main(int argc, char **argv) {
 
                 uint16_t ehat_mask[W6_N];
                 int cmask = decode_w6_tier1_16way_active_cluster(win_dm, llr0_arr, n_active_v, need_mask, 0.75f, 8, q1, r1, p1, ehat_mask);
-                t1_wins += __builtin_popcount((unsigned)(cmask & 0xFFFF));
+                t1_wins += jtech_popcnt32((uint32_t)(cmask & 0xFFFF));
 
                 /* Commit converged Tier-1 lanes immediately */
                 uint16_t ok_lanes = (uint16_t)(cmask & need_mask);
@@ -656,7 +649,7 @@ int main(int argc, char **argv) {
                         if (lm) {
                             uint16_t tmp = m;
                             while (tmp) {
-                                int lane = __builtin_ctz((unsigned)tmp);
+                                int lane = jtech_ctz32((uint32_t)tmp);
                                 dec_lf[lane] ^= lm;
                                 tmp &= (uint16_t)(tmp - 1);
                             }
@@ -664,7 +657,7 @@ int main(int argc, char **argv) {
                         for (int w = 0; w < 7; ++w) {
                             uint64_t bits = W6_H_COL[v][w];
                             while (bits) {
-                                int d = (w << 6) + __builtin_ctzll(bits);
+                                int d = (w << 6) + jtech_ctz64(bits);
                                 int dr = d / 72, dc = d % 72;
                                 det_stream[r + dr][dc] ^= m;
                                 bits &= bits - 1;
@@ -700,7 +693,7 @@ int main(int argc, char **argv) {
                             for (int w = 0; w < 7; ++w) {
                                 uint64_t bits = W6_H_COL[v][w];
                                 while (bits) {
-                                    int d = (w << 6) + __builtin_ctzll(bits);
+                                    int d = (w << 6) + jtech_ctz64(bits);
                                     int dr = d / 72, dc = d % 72;
                                     det_stream[r + dr][dc] ^= lbit;
                                     bits &= bits - 1;
@@ -715,18 +708,16 @@ int main(int argc, char **argv) {
             uint16_t rem_any = 0;
             for (int rr = 0; rr < R_STREAM; ++rr)
                 for (int cc = 0; cc < 72; ++cc) rem_any |= det_stream[rr][cc];
-            if (rem_any) syn_viol += __builtin_popcount((unsigned)rem_any);
+            if (rem_any) syn_viol += jtech_popcnt32((uint32_t)rem_any);
 
             for (int lane = 0; lane < 16; ++lane) {
                 if (true_lf[lane] != dec_lf[lane]) stream_log_errs++;
             }
         }
-        hadukenn_arena_reset(&arena);
+        hadukenn_arena_free(&arena);
     }
-#endif
 
-    clock_gettime(CLOCK_MONOTONIC, &ts1);
-    double elapsed_us = ((ts1.tv_sec - ts0.tv_sec) * 1e6) + ((ts1.tv_nsec - ts0.tv_nsec) * 1e-3);
+    double elapsed_us = (jtech_now_sec() - t0) * 1e6;
     int total_rounds = total_streams * R_STREAM;
     double us_per_round = elapsed_us / (double)total_rounds;
     double p_l_cyc = ((double)stream_log_errs / (double)total_streams) / (double)R_STREAM;

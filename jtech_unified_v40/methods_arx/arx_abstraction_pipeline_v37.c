@@ -11,22 +11,16 @@
  *      across 65,536 structured neutral-seam pairs per round!
  */
 #include "tri_machine_hal.h"
+#include "../qec_realtime/platform_compat.h"
+#include "../qec_realtime/simd16_hal.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
-#endif
-
-#if defined(__AVX512F__)
-#include <immintrin.h>
-#define HAS_AVX512 1
-#else
-#define HAS_AVX512 0
 #endif
 
 static const uint32_t SHA_IV[8] = {
@@ -136,7 +130,7 @@ static inline int gf2_snap_from_carry(
 ) {
     uint32_t rhs = z_obs ^ carry_vec ^ S->const_nl;
     uint32_t xp = 0;
-    for (int c = 0; c < 32; ++c) if (__builtin_parity(S->inv_rows[c] & rhs)) xp |= (1U << c);
+    for (int c = 0; c < 32; ++c) if (jtech_parity32(S->inv_rows[c] & rhs)) xp |= (1U << c);
     int n_comb = 1 << S->n_null;
     for (int m = 0; m < n_comb; ++m) {
         uint32_t xc = xp;
@@ -147,15 +141,14 @@ static inline int gf2_snap_from_carry(
     return 0;
 }
 
-#if HAS_AVX512
-static inline __m512 v_boxplus3(__m512 a, __m512 b, __m512 v_alpha) {
-    const __m512i sbit = _mm512_set1_epi32(0x80000000);
-    const __m512i amsk = _mm512_set1_epi32(0x7FFFFFFF);
-    __m512i ia = _mm512_castps_si512(a), ib = _mm512_castps_si512(b);
-    __m512i sgn = _mm512_xor_si512(_mm512_and_si512(ia, sbit), _mm512_and_si512(ib, sbit));
-    __m512 ma = _mm512_castsi512_ps(_mm512_and_si512(ia, amsk));
-    __m512 mb = _mm512_castsi512_ps(_mm512_and_si512(ib, amsk));
-    return _mm512_castsi512_ps(_mm512_or_si512(_mm512_castps_si512(_mm512_mul_ps(v_alpha, _mm512_min_ps(ma, mb))), sgn));
+static inline v16f v_boxplus3(v16f a, v16f b, v16f v_alpha) {
+    const v16i sbit = v16i_set1(0x80000000U);
+    const v16i amsk = v16i_set1(0x7FFFFFFFU);
+    v16i ia = v16f_as_i(a), ib = v16f_as_i(b);
+    v16i sgn = v16i_xor(v16i_and(ia, sbit), v16i_and(ib, sbit));
+    v16f ma = v16i_as_f(v16i_and(ia, amsk));
+    v16f mb = v16i_as_f(v16i_and(ib, amsk));
+    return v16i_as_f(v16i_or(v16f_as_i(v16f_mul(v_alpha, v16f_min(ma, mb))), sgn));
 }
 
 typedef struct { int solved; uint32_t x_best; int min_drift; int lsb_match; float score; float post_mean[32]; } BeaconRes;
@@ -167,23 +160,23 @@ static void run_beacon_pass(
 ) {
     static const float G16[16] = {0.10f,0.15f,0.20f,0.25f,0.30f,0.35f,0.40f,0.45f,0.50f,0.55f,0.60f,0.65f,0.70f,0.75f,0.80f,0.85f};
     static const float A16[16] = {0.60f,0.65f,0.70f,0.75f,0.80f,0.85f,0.55f,0.72f,0.62f,0.68f,0.74f,0.78f,0.82f,0.88f,0.58f,0.90f};
-    const __m512 vg = _mm512_loadu_ps(G16), v1g = _mm512_sub_ps(_mm512_set1_ps(1.0f), vg), va = _mm512_loadu_ps(A16);
-    const __m512 vb = _mm512_set1_ps(1e20f), vz = _mm512_setzero_ps(), vh = _mm512_set1_ps(0.5f);
+    const v16f vg = v16f_loadu(G16), v1g = v16f_sub(v16f_set1(1.0f), vg), va = v16f_loadu(A16);
+    const v16f vb = v16f_set1(1e20f), vz = v16f_zero(), vh = v16f_set1(0.5f);
     const int ROT[3] = { is_t2 ? 2 : 6, is_t2 ? 13 : 11, is_t2 ? 22 : 25 };
 
     res->solved = 0; res->min_drift = 32; res->lsb_match = 0; res->x_best = 0;
-    __m512 xp[32];
+    v16f xp[32];
     for (int i = 0; i < 32; ++i) {
-        if ((pmask >> i) & 1U) xp[i] = _mm512_set1_ps(((pvals >> i) & 1U) ? -16.0f : 16.0f);
+        if ((pmask >> i) & 1U) xp[i] = v16f_set1(((pvals >> i) & 1U) ? -16.0f : 16.0f);
         else {
             float pa[16];
             for (int l = 0; l < 16; ++l) pa[l] = ((float)(xorshift64(rng) & 0xFF) / 255.0f - 0.5f) * 0.8f;
-            xp[i] = _mm512_loadu_ps(pa);
+            xp[i] = v16f_loadu(pa);
         }
     }
-    __m512 cf[33], cb[33], ms2a[32], ma2s[32], mn2a[32], ma2n[32], ms2x[32][3], post_x[32];
+    v16f cf[33], cb[33], ms2a[32], ma2s[32], mn2a[32], ma2n[32], ms2x[32][3], post_x[32];
     for (int i = 0; i <= 32; ++i) cf[i] = cb[i] = vz;
-    cf[0] = _mm512_set1_ps(20.0f);
+    cf[0] = v16f_set1(20.0f);
     for (int i = 0; i < 32; ++i) { ms2a[i]=ma2s[i]=mn2a[i]=ma2n[i]=vz; for (int k=0;k<3;++k) ms2x[i][k]=vz; }
 
     static const int T0[4][4] = {{0,0,0,0},{1,1,0,1},{1,0,1,1},{0,1,1,1}};
@@ -192,53 +185,53 @@ static void run_beacon_pass(
     for (int it = 0; it < n_iters; ++it) {
         for (int i = 0; i < 32; ++i) {
             int ub = (u_obs >> i) & 1, vb_i = (v_obs >> i) & 1;
-            __m512 fnl = vz;
+            v16f fnl = vz;
             if (is_t2) { if (ub != vb_i) fnl = ma2n[i]; }
-            else { if (ub==1 && vb_i==0) fnl = ma2n[i]; else if (ub==0 && vb_i==1) fnl = _mm512_sub_ps(vz, ma2n[i]); }
-            __m512 tot = _mm512_add_ps(_mm512_add_ps(xp[i], fnl),
-                _mm512_add_ps(ms2x[(i-ROT[0]+32)&31][0], _mm512_add_ps(ms2x[(i-ROT[1]+32)&31][1], ms2x[(i-ROT[2]+32)&31][2])));
+            else { if (ub==1 && vb_i==0) fnl = ma2n[i]; else if (ub==0 && vb_i==1) fnl = v16f_sub(vz, ma2n[i]); }
+            v16f tot = v16f_add(v16f_add(xp[i], fnl),
+                v16f_add(ms2x[(i-ROT[0]+32)&31][0], v16f_add(ms2x[(i-ROT[1]+32)&31][1], ms2x[(i-ROT[2]+32)&31][2])));
             post_x[i] = tot;
-            __m512 x2n = _mm512_sub_ps(tot, fnl);
-            if (ub == vb_i) mn2a[i] = _mm512_set1_ps(ub ? -16.0f : 16.0f);
+            v16f x2n = v16f_sub(tot, fnl);
+            if (ub == vb_i) mn2a[i] = v16f_set1(ub ? -16.0f : 16.0f);
             else if (is_t2 || (ub==1 && vb_i==0)) mn2a[i] = x2n;
-            else mn2a[i] = _mm512_sub_ps(vz, x2n);
+            else mn2a[i] = v16f_sub(vz, x2n);
         }
         for (int j = 0; j < 32; ++j) {
-            __m512 qx[3];
-            for (int k = 0; k < 3; ++k) qx[k] = _mm512_sub_ps(post_x[(j + ROT[k]) & 31], ms2x[j][k]);
-            ms2a[j] = _mm512_fmadd_ps(vg, ms2a[j], _mm512_mul_ps(v1g, v_boxplus3(v_boxplus3(qx[0], qx[1], va), qx[2], va)));
-            __m512 ai = ma2s[j];
-            ms2x[j][0] = _mm512_fmadd_ps(vg, ms2x[j][0], _mm512_mul_ps(v1g, v_boxplus3(v_boxplus3(ai, qx[1], va), qx[2], va)));
-            ms2x[j][1] = _mm512_fmadd_ps(vg, ms2x[j][1], _mm512_mul_ps(v1g, v_boxplus3(v_boxplus3(ai, qx[0], va), qx[2], va)));
-            ms2x[j][2] = _mm512_fmadd_ps(vg, ms2x[j][2], _mm512_mul_ps(v1g, v_boxplus3(v_boxplus3(ai, qx[0], va), qx[1], va)));
+            v16f qx[3];
+            for (int k = 0; k < 3; ++k) qx[k] = v16f_sub(post_x[(j + ROT[k]) & 31], ms2x[j][k]);
+            ms2a[j] = v16f_fmadd(vg, ms2a[j], v16f_mul(v1g, v_boxplus3(v_boxplus3(qx[0], qx[1], va), qx[2], va)));
+            v16f ai = ma2s[j];
+            ms2x[j][0] = v16f_fmadd(vg, ms2x[j][0], v16f_mul(v1g, v_boxplus3(v_boxplus3(ai, qx[1], va), qx[2], va)));
+            ms2x[j][1] = v16f_fmadd(vg, ms2x[j][1], v16f_mul(v1g, v_boxplus3(v_boxplus3(ai, qx[0], va), qx[2], va)));
+            ms2x[j][2] = v16f_fmadd(vg, ms2x[j][2], v16f_mul(v1g, v_boxplus3(v_boxplus3(ai, qx[0], va), qx[1], va)));
         }
         for (int i = 0; i < 32; ++i) {
             const int (*T)[4] = ((z_obs >> i) & 1) ? T1 : T0;
-            __m512 c0o=vb, c1o=vb, c0i=vb, c1i=vb, s0=vb, s1=vb, n0=vb, n1=vb;
+            v16f c0o=vb, c1o=vb, c0i=vb, c1i=vb, s0=vb, s1=vb, n0=vb, n1=vb;
             for (int k = 0; k < 4; ++k) {
-                __m512 es = T[k][0] ? ms2a[i] : _mm512_sub_ps(vz, ms2a[i]);
-                __m512 en = T[k][1] ? mn2a[i] : _mm512_sub_ps(vz, mn2a[i]);
-                __m512 ec = T[k][2] ? cf[i]   : _mm512_sub_ps(vz, cf[i]);
-                __m512 eo = (i<31) ? (T[k][3] ? cb[i+1] : _mm512_sub_ps(vz, cb[i+1])) : vz;
-                __m512 eno = _mm512_mul_ps(vh, _mm512_add_ps(_mm512_add_ps(es, en), ec));
-                __m512 eni = _mm512_mul_ps(vh, _mm512_add_ps(_mm512_add_ps(es, en), eo));
-                __m512 ens = _mm512_mul_ps(vh, _mm512_add_ps(en, _mm512_add_ps(ec, eo)));
-                __m512 enn = _mm512_mul_ps(vh, _mm512_add_ps(es, _mm512_add_ps(ec, eo)));
-                if (T[k][3]==0) c0o=_mm512_min_ps(c0o,eno); else c1o=_mm512_min_ps(c1o,eno);
-                if (T[k][2]==0) c0i=_mm512_min_ps(c0i,eni); else c1i=_mm512_min_ps(c1i,eni);
-                if (T[k][0]==0) s0 =_mm512_min_ps(s0, ens); else s1 =_mm512_min_ps(s1, ens);
-                if (T[k][1]==0) n0 =_mm512_min_ps(n0, enn); else n1 =_mm512_min_ps(n1, enn);
+                v16f es = T[k][0] ? ms2a[i] : v16f_sub(vz, ms2a[i]);
+                v16f en = T[k][1] ? mn2a[i] : v16f_sub(vz, mn2a[i]);
+                v16f ec = T[k][2] ? cf[i]   : v16f_sub(vz, cf[i]);
+                v16f eo = (i<31) ? (T[k][3] ? cb[i+1] : v16f_sub(vz, cb[i+1])) : vz;
+                v16f eno = v16f_mul(vh, v16f_add(v16f_add(es, en), ec));
+                v16f eni = v16f_mul(vh, v16f_add(v16f_add(es, en), eo));
+                v16f ens = v16f_mul(vh, v16f_add(en, v16f_add(ec, eo)));
+                v16f enn = v16f_mul(vh, v16f_add(es, v16f_add(ec, eo)));
+                if (T[k][3]==0) c0o=v16f_min(c0o,eno); else c1o=v16f_min(c1o,eno);
+                if (T[k][2]==0) c0i=v16f_min(c0i,eni); else c1i=v16f_min(c1i,eni);
+                if (T[k][0]==0) s0 =v16f_min(s0, ens); else s1 =v16f_min(s1, ens);
+                if (T[k][1]==0) n0 =v16f_min(n0, enn); else n1 =v16f_min(n1, enn);
             }
-            if (i < 31) cf[i+1] = _mm512_fmadd_ps(vg, cf[i+1], _mm512_mul_ps(v1g, _mm512_sub_ps(c1o, c0o)));
-            if (i > 0)  cb[i]   = _mm512_fmadd_ps(vg, cb[i],   _mm512_mul_ps(v1g, _mm512_sub_ps(c1i, c0i)));
-            ma2s[i] = _mm512_fmadd_ps(vg, ma2s[i], _mm512_mul_ps(v1g, _mm512_sub_ps(s1, s0)));
-            ma2n[i] = _mm512_fmadd_ps(vg, ma2n[i], _mm512_mul_ps(v1g, _mm512_sub_ps(n1, n0)));
+            if (i < 31) cf[i+1] = v16f_fmadd(vg, cf[i+1], v16f_mul(v1g, v16f_sub(c1o, c0o)));
+            if (i > 0)  cb[i]   = v16f_fmadd(vg, cb[i],   v16f_mul(v1g, v16f_sub(c1i, c0i)));
+            ma2s[i] = v16f_fmadd(vg, ma2s[i], v16f_mul(v1g, v16f_sub(s1, s0)));
+            ma2n[i] = v16f_fmadd(vg, ma2n[i], v16f_mul(v1g, v16f_sub(n1, n0)));
         }
         if ((it & 3) == 3 || it == n_iters - 1) {
             uint32_t xh[16] = {0}, ch[16] = {0};
             for (int i = 0; i < 32; ++i) {
-                uint16_t mx = (uint16_t)_mm512_cmp_ps_mask(post_x[i], vz, _CMP_LT_OQ);
-                uint16_t mc = (i > 0) ? (uint16_t)_mm512_cmp_ps_mask(_mm512_add_ps(cf[i], cb[i]), vz, _CMP_LT_OQ) : 0;
+                uint16_t mx = (uint16_t)v16f_cmp_lt_mask(post_x[i], vz);
+                uint16_t mc = (i > 0) ? (uint16_t)v16f_cmp_lt_mask(v16f_add(cf[i], cb[i]), vz) : 0;
                 for (int l = 0; l < 16; ++l) {
                     if ((mx >> l) & 1u) xh[l] |= (1U << i);
                     if ((mc >> l) & 1u) ch[l] |= (1U << i);
@@ -253,14 +246,14 @@ static void run_beacon_pass(
                 uint32_t got = is_t2 ? (Sigma0(xh[l]) + Maj(xh[l], u_obs, v_obs)) : (Sigma1(xh[l]) + Ch(xh[l], u_obs, v_obs));
                 uint32_t diff = got ^ z_obs;
                 if (diff == 0U) { res->solved = 1; res->x_best = xh[l]; res->min_drift = 0; res->lsb_match = 32; res->score = -1000.0f; return; }
-                int hd = __builtin_popcount(diff), lsb = __builtin_ctz(diff);
+                int hd = jtech_popcnt32(diff), lsb = jtech_ctz32(diff);
                 if (hd < res->min_drift || (hd == res->min_drift && lsb > res->lsb_match)) { res->min_drift = hd; res->lsb_match = lsb; res->x_best = xh[l]; }
             }
         }
     }
     float mc = 0.0f;
     for (int i = 0; i < 32; ++i) {
-        float tmp[16]; _mm512_storeu_ps(tmp, post_x[i]);
+        float tmp[16]; v16f_storeu(tmp, post_x[i]);
         float s = 0.0f; for (int l = 2; l < 14; ++l) s += tmp[l];
         res->post_mean[i] = s / 12.0f; mc += fabsf(res->post_mean[i]);
     }
@@ -309,8 +302,7 @@ static void benchmark_64bit_full_round_blind(int n_threads) {
 #if defined(_OPENMP)
     omp_set_num_threads(n_threads);
 #endif
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double t0 = jtech_now_sec();
 
     #pragma omp parallel for reduction(+:both_solved) schedule(dynamic, 4)
     for (int s = 0; s < n_tests; ++s) {
@@ -344,12 +336,11 @@ static void benchmark_64bit_full_round_blind(int n_threads) {
         }
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double ms = ((t1.tv_sec - t0.tv_sec) * 1e3) + ((t1.tv_nsec - t0.tv_nsec) * 1e-6);
+    double t1 = jtech_now_sec();
+    double ms = (t1 - t0) * 1e3;
     printf("V37_64BIT_FULL_ROUND_BLIND[thr=%d]: solved=%d/%d (%.2f%% exact 64/64-bit FIPS 180-4 round inversion!) avg=%.3fms/round\n",
            n_threads, both_solved, n_tests, 100.0 * both_solved / n_tests, ms / n_tests);
 }
-#endif
 
 /* =========================================================================
  * PART 2: QUANTITATIVE MULTI-TRANSFORM BOUNDARY SCORECARD (R = 16 .. 24)
@@ -386,8 +377,8 @@ static void run_transform_boundary_scorecard(void) {
             uint32_t dx = sb[0] ^ sp[0];
             uint32_t drx = rotr32(sb[0], 7) ^ sp[0];
             uint32_t dmod = sp[0] - sb[0];
-            sum_xor_hw += (double)__builtin_popcount(dx);
-            sum_rx7_hw += (double)__builtin_popcount(drx);
+            sum_xor_hw += (double)jtech_popcnt32(dx);
+            sum_rx7_hw += (double)jtech_popcnt32(drx);
             sum_naf_w  += (double)naf_weight32(dmod);
         }
         /* Expected uniform means: XOR_HW = 16.0 (sd = sqrt(8/N)), RX_HW = 16.0, NAF_W(32b) ~ 10.778 */
@@ -401,10 +392,8 @@ static void run_transform_boundary_scorecard(void) {
 
 int main(int argc, char **argv) {
     int n_threads = (argc > 1) ? atoi(argv[1]) : 2;
-#if HAS_AVX512
     printf("=== V37 COMPOSABLE 64-BIT BLIND FULL-ROUND SHA-256 INVERTER (SEAM DECOMPOSITION) ===\n");
     benchmark_64bit_full_round_blind(n_threads);
-#endif
     run_transform_boundary_scorecard();
     return 0;
 }

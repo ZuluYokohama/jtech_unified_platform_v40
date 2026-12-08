@@ -34,6 +34,10 @@ extern "C" {
 #define HADUKENN_ISA_ARM_DOTPROD (1u << 9)
 #define HADUKENN_ISA_ARM_I8MM    (1u << 10)
 #define HADUKENN_ISA_ARM_FP16    (1u << 11)
+#define HADUKENN_ISA_ARM_SHA2    (1u << 12)
+#define HADUKENN_ISA_ARM_SHA3    (1u << 13)
+#define HADUKENN_ISA_ADRENO_OPENCL (1u << 14)
+#define HADUKENN_ISA_HEXAGON_QNN (1u << 15)
 
 /* 64-byte (512-bit ZMM / cache-line) aligned zero-fragmentation static RAM slab */
 typedef struct HadukennArena {
@@ -47,6 +51,7 @@ typedef struct HadukennArena {
 
 HADUKENN_API uint32_t hadukenn_detect_isa_caps(void);
 HADUKENN_API const char *hadukenn_active_simd_backend(void);
+HADUKENN_API size_t hadukenn_unified_mem_budget_bytes(void);
 
 HADUKENN_API int hadukenn_arena_init(HadukennArena *arena, size_t capacity_bytes);
 HADUKENN_API void *hadukenn_arena_alloc(HadukennArena *arena, size_t size_bytes);

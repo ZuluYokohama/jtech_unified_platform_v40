@@ -2,23 +2,52 @@
 JTechAI Pluggable `Mode / Source / Method` Bitcoin & External-Compute Testing Framework
 ---------------------------------------------------------------------------------------
 Cleanly separates:
-  - Source : Where work comes from (`StratumV1TCPSource`, `GenesisRegressionSource`, `ExternalJSONQueueSource`)
+  - Source : Where work comes from (`StratumV1TCPClientSource`, `GenesisRegressionSource`, `ExternalJSONQueueSource`)
   - Mode   : How execution/V&V runs (`LAYER_VERIFY`, `BENCHMARK`, `LIVE_STRATUM_MINE`, `DISTRIBUTED_DISPATCH`)
   - Method : What silicon backend resolves each work slice (`C11AVX512MidstateMethod`, `PythonHashlibRefMethod`,
-             plus clean external RPC/CUDA `sm_120` & ARM64 NEON worker dispatch contract!)
+             `HeterogeneousZenbookMethod` concurrent CPU+Adreno OpenCL, CUDA `sm_120`, & ARM64 NEON/SHA2)
 """
 from __future__ import annotations
 
 import ctypes
-import hashlib
 import json
+import os
 import socket
 import struct
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 from stratum_v1_emulator import build_bitcoin_header80, sha256d
+
+_DLL_DIR_HANDLES: list[object] = []
+
+
+def resolve_worker_lib(build_dir: Path, stem: str) -> Path:
+    """Resolve compiled shared library across Windows (.dll) and POSIX (.so)."""
+    candidates = (
+        [f"{stem}.dll", f"lib{stem}.dll", f"lib{stem}.so", f"{stem}.so"]
+        if sys.platform == "win32"
+        else [f"lib{stem}.so", f"{stem}.so", f"{stem}.dll"]
+    )
+    for name in candidates:
+        p = build_dir / name
+        if p.exists():
+            return p
+    return build_dir / candidates[0]
+
+
+def _register_win_dll_dirs(lib_path: Path) -> None:
+    if sys.platform != "win32" or not hasattr(os, "add_dll_directory"):
+        return
+    for d in (lib_path.resolve().parent, Path(r"C:\Program Files\LLVM\bin")):
+        if d.is_dir():
+            try:
+                _DLL_DIR_HANDLES.append(os.add_dll_directory(str(d)))
+            except OSError:
+                pass
 
 
 @dataclass
@@ -45,15 +74,50 @@ class ShareResult:
         return (self.hashes_checked / (self.elapsed_ms * 1e-3)) / 1e6 if self.elapsed_ms > 0 else 0.0
 
 
+class PythonHashlibRefMethod:
+    """Pure-Python FIPS 180-4 reference Method for differential V&V checks."""
+
+    name = "python_hashlib_fips180_4"
+
+    def hash_single(self, header80: bytes) -> bytes:
+        return sha256d(header80)
+
+    def solve(self, ws: WorkSlice, max_out: int = 64) -> ShareResult:
+        t0 = time.perf_counter()
+        prefix = ws.header80[:76]
+        found: list[int] = []
+        for i in range(ws.nonce_count):
+            n = (ws.nonce_start + i) & 0xFFFFFFFF
+            h_disp = sha256d(prefix + struct.pack("<I", n))[::-1]
+            h_int = int.from_bytes(h_disp, "big")
+            lz = 256 - h_int.bit_length() if h_int else 256
+            if lz >= ws.min_zero_bits:
+                found.append(n)
+                if len(found) >= max_out:
+                    break
+        elapsed_ms = (time.perf_counter() - t0) * 1e3
+        return ShareResult(
+            nonces=found,
+            hashes_checked=ws.nonce_count,
+            elapsed_ms=elapsed_ms,
+            method_name=self.name,
+        )
+
+
 class C11AVX512MidstateMethod:
-    """Native compiled C11 16-way AVX-512 (vpternlogd) + OpenMP midstate method."""
+    """Native compiled C ABI worker (AVX-512, ARM64 SHA2/NEON, Adreno OpenCL, or CUDA sm_120)."""
 
     name = "c11_avx512_midstate_omp"
 
-    def __init__(self, so_path: Path, n_threads: int = 2):
-        self.lib = ctypes.CDLL(str(so_path))
+    def __init__(self, so_path: Path, n_threads: int = 2, backend_name: str | None = None):
+        p = Path(so_path)
+        _register_win_dll_dirs(p)
+        self.lib = ctypes.CDLL(str(p))
         self.n_threads = n_threads
+        if backend_name:
+            self.name = backend_name
         self.lib.btc_sha256d_header.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+        self.lib.btc_sha256d_header.restype = None
         self.lib.btc_scan_midstate_range.argtypes = [
             ctypes.c_char_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int,
             ctypes.c_int, ctypes.POINTER(ctypes.c_uint32), ctypes.c_int, ctypes.POINTER(ctypes.c_double),
@@ -76,6 +140,72 @@ class C11AVX512MidstateMethod:
             nonces=[int(buf[i]) for i in range(n)],
             hashes_checked=ws.nonce_count,
             elapsed_ms=float(elapsed.value),
+            method_name=self.name,
+        )
+
+
+class HeterogeneousZenbookMethod:
+    """Concurrent Oryon CPU + Adreno OpenCL 3.0 zero-copy work-slice splitter."""
+
+    name = "zenbook_hybrid_cpu_opencl"
+
+    def __init__(
+        self,
+        cpu_method: C11AVX512MidstateMethod,
+        gpu_method: C11AVX512MidstateMethod,
+        gpu_fraction: float | None = None,
+        min_split_count: int = 1 << 19,
+    ):
+        self.cpu_method = cpu_method
+        self.gpu_method = gpu_method
+        self.min_split_count = min_split_count
+        if gpu_fraction is None:
+            probe_hdr = b"\x00" * 80
+            ws_warm = WorkSlice("warm", probe_hdr, "00000001", "00000000", "00000000", 0, 1 << 18, 24)
+            cpu_method.solve(ws_warm, max_out=4)
+            gpu_method.solve(ws_warm, max_out=4)
+            ws_probe = WorkSlice("calib", probe_hdr, "00000001", "00000000", "00000000", 0, 1 << 21, 24)
+            rc = cpu_method.solve(ws_probe, max_out=8)
+            rg = gpu_method.solve(ws_probe, max_out=8)
+            cm = max(rc.mh_per_s, 1e-3)
+            gm = max(rg.mh_per_s, 1e-3)
+            self.gpu_fraction = min(0.90, max(0.10, gm / (cm + gm)))
+            self.faster_single = gpu_method if gm >= cm else cpu_method
+        else:
+            self.gpu_fraction = gpu_fraction
+            self.faster_single = gpu_method if gpu_fraction >= 0.5 else cpu_method
+
+    def hash_single(self, header80: bytes) -> bytes:
+        return self.cpu_method.hash_single(header80)
+
+    def solve(self, ws: WorkSlice, max_out: int = 64) -> ShareResult:
+        if ws.nonce_count < self.min_split_count:
+            res = self.faster_single.solve(ws, max_out=max_out)
+            res.method_name = self.name
+            return res
+
+        gpu_cnt = int(ws.nonce_count * self.gpu_fraction)
+        cpu_cnt = ws.nonce_count - gpu_cnt
+        ws_gpu = WorkSlice(
+            ws.job_id, ws.header80, ws.version_hex, ws.extranonce2_hex, ws.ntime_hex,
+            ws.nonce_start, gpu_cnt, ws.min_zero_bits,
+        )
+        ws_cpu = WorkSlice(
+            ws.job_id, ws.header80, ws.version_hex, ws.extranonce2_hex, ws.ntime_hex,
+            (ws.nonce_start + gpu_cnt) & 0xFFFFFFFF, cpu_cnt, ws.min_zero_bits,
+        )
+        t0 = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_gpu = pool.submit(self.gpu_method.solve, ws_gpu, max_out)
+            f_cpu = pool.submit(self.cpu_method.solve, ws_cpu, max_out)
+            rg = f_gpu.result()
+            rc = f_cpu.result()
+        wall_ms = (time.perf_counter() - t0) * 1e3
+        merged = sorted(set(rg.nonces) | set(rc.nonces))[:max_out]
+        return ShareResult(
+            nonces=merged,
+            hashes_checked=ws.nonce_count,
+            elapsed_ms=wall_ms,
             method_name=self.name,
         )
 

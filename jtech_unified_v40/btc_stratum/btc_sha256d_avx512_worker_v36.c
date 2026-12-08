@@ -1,17 +1,16 @@
 /*
- * btc_sha256d_avx512_worker.c — 16-Way AVX-512 (vpternlogd) + OpenMP Bitcoin SHA-256d Engine
- *   - Block-1 Midstate precomputation (skips first 64 rounds on every nonce!)
- *   - Exact BIP-320 version-rolling & 80-byte Bitcoin header wire-format parity
+ * btc_sha256d_avx512_worker_v36.c — Multi-ISA Bitcoin SHA-256d Midstate + Block-2 R61 Early-Exit Worker
+ *   - x86_64 AVX-512F (16-way vpternlogd + OpenMP)
+ *   - ARM64 Oryon Hardware SHA-256 Crypto (vsha256hq_u32/h2q + 2x/4x interleave + OpenMP)
+ *   - Portable ARM64 NEON 4-way & OpenMP Midstate+R61 scalar tail fallback
  *   - Verified bit-exact against Bitcoin Genesis Block #0 (nonce = 2083236893)
- *   - Portable fallback for ARM64 NEON / Zenbook and scalar hosts
- * Exposes a clean C ABI (`btc_scan_midstate_range`) callable from Python ctypes, C++, or
- * external distributed worker daemons (DEVn-1 / LapBeast / Zenbook).
+ * Exposes the exact C ABI (`btc_scan_midstate_range`, `btc_sha256d_header`) for Python ctypes & fleet workers.
  */
+#include "../qec_realtime/platform_compat.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -22,6 +21,21 @@
 #define HAS_AVX512 1
 #else
 #define HAS_AVX512 0
+#endif
+
+#if (defined(__aarch64__) || defined(_M_ARM64))
+  #if defined(_MSC_VER) && !defined(__clang__)
+    #include <arm64_neon.h>
+  #else
+    #include <arm_neon.h>
+  #endif
+  #if defined(__ARM_FEATURE_SHA2) || defined(__ARM_FEATURE_CRYPTO)
+    #define HAS_ARM_SHA2 1
+  #else
+    #define HAS_ARM_SHA2 0
+  #endif
+#else
+  #define HAS_ARM_SHA2 0
 #endif
 
 static const uint32_t SHA_IV[8] = {
@@ -41,7 +55,6 @@ static const uint32_t SHA_K[64] = {
 };
 
 static inline uint32_t rotr32(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
-static inline uint32_t bswap32(uint32_t x) { return __builtin_bswap32(x); }
 
 static void sha256_compress_scalar(const uint32_t state_in[8], const uint32_t w16[16], uint32_t state_out[8]) {
     uint32_t W[64];
@@ -69,8 +82,39 @@ static void sha256_compress_scalar(const uint32_t state_in[8], const uint32_t w1
     state_out[6] = state_in[6] + g; state_out[7] = state_in[7] + h;
 }
 
+static inline uint32_t sha256_block2_r61_scalar(const uint32_t mid[8], const uint32_t tail3[3], uint32_t nonce_host) {
+    uint32_t W[64], h1[8];
+    W[0] = tail3[0]; W[1] = tail3[1]; W[2] = tail3[2]; W[3] = jtech_bswap32(nonce_host);
+    W[4] = 0x80000000U;
+    for (int i = 5; i < 15; ++i) W[i] = 0U;
+    W[15] = 0x00000280U;
+    sha256_compress_scalar(mid, W, h1);
+
+    for (int i = 0; i < 8; ++i) W[i] = h1[i];
+    W[8] = 0x80000000U;
+    for (int i = 9; i < 15; ++i) W[i] = 0U;
+    W[15] = 0x00000100U;
+    for (int i = 16; i < 61; ++i) {
+        uint32_t s0 = rotr32(W[i - 15], 7) ^ rotr32(W[i - 15], 18) ^ (W[i - 15] >> 3);
+        uint32_t s1 = rotr32(W[i - 2], 17) ^ rotr32(W[i - 2], 19) ^ (W[i - 2] >> 10);
+        W[i] = W[i - 16] + s0 + W[i - 7] + s1;
+    }
+    uint32_t a = SHA_IV[0], b = SHA_IV[1], c = SHA_IV[2], d = SHA_IV[3];
+    uint32_t e = SHA_IV[4], f = SHA_IV[5], g = SHA_IV[6], h = SHA_IV[7];
+    for (int i = 0; i < 61; ++i) {
+        uint32_t S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+        uint32_t ch = (e & f) ^ ((~e) & g);
+        uint32_t t1 = h + S1 + ch + SHA_K[i] + W[i];
+        uint32_t S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+        uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+        h = g; g = f; f = e; e = d + t1;
+        d = c; c = b; b = a; a = t1 + S0 + maj;
+    }
+    return SHA_IV[7] + e;
+}
+
 /* Compute exact Bitcoin Block-1 Midstate from first 64 bytes of 80-byte header */
-void btc_compute_midstate(const uint8_t header80[80], uint32_t midstate[8], uint32_t tail3[3]) {
+JTECH_EXPORT void btc_compute_midstate(const uint8_t header80[80], uint32_t midstate[8], uint32_t tail3[3]) {
     uint32_t blk1[16];
     for (int i = 0; i < 16; ++i) {
         blk1[i] = ((uint32_t)header80[4*i] << 24) | ((uint32_t)header80[4*i+1] << 16)
@@ -85,7 +129,7 @@ void btc_compute_midstate(const uint8_t header80[80], uint32_t midstate[8], uint
 }
 
 /* Scalar exact double-SHA256 for single-nonce verification (returns 32-byte raw digest) */
-void btc_sha256d_header(const uint8_t header80[80], uint8_t hash32_out[32]) {
+JTECH_EXPORT void btc_sha256d_header(const uint8_t header80[80], uint8_t hash32_out[32]) {
     uint32_t mid[8], tail3[3], h1[8], h2[8];
     btc_compute_midstate(header80, mid, tail3);
     uint32_t nonce_be = ((uint32_t)header80[76] << 24) | ((uint32_t)header80[77] << 16)
@@ -108,6 +152,24 @@ void btc_sha256d_header(const uint8_t header80[80], uint8_t hash32_out[32]) {
     }
 }
 
+static inline int full_hash_meets_lz(const uint8_t header80[80], uint32_t nonce_host, int min_lz) {
+    uint8_t hdr[80], h32[32];
+    memcpy(hdr, header80, 80);
+    hdr[76] = (uint8_t)(nonce_host & 0xFFU);
+    hdr[77] = (uint8_t)((nonce_host >> 8) & 0xFFU);
+    hdr[78] = (uint8_t)((nonce_host >> 16) & 0xFFU);
+    hdr[79] = (uint8_t)((nonce_host >> 24) & 0xFFU);
+    btc_sha256d_header(hdr, h32);
+    int lz = 0;
+    for (int b = 31; b >= 0; --b) {
+        uint8_t v = h32[b];
+        if (v == 0) { lz += 8; continue; }
+        lz += jtech_clz32((uint32_t)v) - 24;
+        break;
+    }
+    return lz >= min_lz;
+}
+
 #if HAS_AVX512
 static inline __m512i v_rotr32(__m512i x, int n) {
     return _mm512_or_si512(_mm512_srli_epi32(x, n), _mm512_slli_epi32(x, 32 - n));
@@ -127,8 +189,6 @@ static inline __m512i v_sigma1(__m512i x) {
 static inline __m512i v_Ch(__m512i e, __m512i f, __m512i g) { return _mm512_ternarylogic_epi32(e, f, g, 0xCA); }
 static inline __m512i v_Maj(__m512i a, __m512i b, __m512i c) { return _mm512_ternarylogic_epi32(a, b, c, 0xE8); }
 
-/* v36 Exact Block-2 Early-Exit Compression: computes ONLY rounds 0..60 (61 rounds instead of 64!)
- * and returns exact `h2[7] = IV[7] + h_64 = IV[7] + e_60` — 100% BIT-EXACT, ZERO FALSE NEGATIVES! */
 static inline __m512i sha256_compress_16way_block2_r61(const __m512i st_in[8], __m512i W[64]) {
     for (int i = 16; i < 61; ++i) {
         W[i] = _mm512_add_epi32(
@@ -147,11 +207,6 @@ static inline __m512i sha256_compress_16way_block2_r61(const __m512i st_in[8], _
         h = g; g = f; f = e; e = _mm512_add_epi32(d, t1);
         d = c; c = b; b = a; a = _mm512_add_epi32(t1, t2);
     }
-    /* After i=60 completes, `e` holds exact `e_61` and `f` holds `e_60` == `h_64`! Wait:
-     * Let's verify index: before i=0, h=h0, e=e0. After i=0: f=e0, e=e1. After i=60: f=e60, e=e61.
-     * After i=61: g=e60, f=e61. After i=62: h=e60, g=e61. After i=63: h_final = g_63 = f_62 = e_61?
-     * Check: h_out after round 63 (i=63) is `g` entering i=63 = `f` entering i=62 = `e` entering i=61 = `e` AFTER i=60!
-     * YES!! `e` right after i=60 completes IS EXACT `h_64`! */
     return _mm512_add_epi32(st_in[7], e);
 }
 
@@ -180,13 +235,174 @@ static inline void sha256_compress_16way(const __m512i st_in[8], __m512i W[64], 
 }
 #endif
 
+#if HAS_ARM_SHA2
+/* ARMv8-A Hardware SHA-256 Crypto: 4-round compression + schedule step */
+#define SHA2_STEP(ABCD, EFGH, WVEC, KOFF) do {               \
+    uint32x4_t t_abcd_ = (ABCD);                             \
+    uint32x4_t wk_ = vaddq_u32((WVEC), vld1q_u32(SHA_K + (KOFF))); \
+    (ABCD) = vsha256hq_u32(t_abcd_, (EFGH), wk_);            \
+    (EFGH) = vsha256h2q_u32((EFGH), t_abcd_, wk_);           \
+} while (0)
+
+#define SHA2_SCHED(W0, W1, W2, W3) \
+    vsha256su1q_u32(vsha256su0q_u32((W0), (W1)), (W2), (W3))
+
+/* Compute exact Block-2 h2[7] = IV[7] + h_64 using ARMv8 SHA-256 hardware instructions */
+static inline uint32_t sha256d_hw_one(
+    uint32x4_t mid_abcd, uint32x4_t mid_efgh,
+    uint32x4_t iv_abcd, uint32x4_t iv_efgh,
+    uint32x4_t blk1_w0, uint32x4_t blk1_w1, uint32x4_t blk1_w2, uint32x4_t blk1_w3
+) {
+    /* Pass 1: Compress 80-byte Block-2 from precomputed midstate */
+    uint32x4_t abcd = mid_abcd, efgh = mid_efgh;
+    uint32x4_t w0 = blk1_w0, w1 = blk1_w1, w2 = blk1_w2, w3 = blk1_w3;
+    SHA2_STEP(abcd, efgh, w0, 0);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 4);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 8);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 12);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 16);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 20);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 24);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 28);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 32);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 36);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 40);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 44);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 48);
+    SHA2_STEP(abcd, efgh, w1, 52);
+    SHA2_STEP(abcd, efgh, w2, 56);
+    SHA2_STEP(abcd, efgh, w3, 60);
+    abcd = vaddq_u32(abcd, mid_abcd);
+    efgh = vaddq_u32(efgh, mid_efgh);
+
+    /* Pass 2: Double-SHA256 compression (early exit: skip vsha256hq on final 4 rounds!) */
+    w0 = abcd;
+    w1 = efgh;
+    const uint32_t pad0[4] = {0x80000000U, 0U, 0U, 0U};
+    const uint32_t pad1[4] = {0U, 0U, 0U, 0x00000100U};
+    w2 = vld1q_u32(pad0);
+    w3 = vld1q_u32(pad1);
+
+    abcd = iv_abcd; efgh = iv_efgh;
+    SHA2_STEP(abcd, efgh, w0, 0);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 4);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 8);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 12);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 16);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 20);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 24);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 28);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 32);
+    w0 = SHA2_SCHED(w0, w1, w2, w3); SHA2_STEP(abcd, efgh, w1, 36);
+    w1 = SHA2_SCHED(w1, w2, w3, w0); SHA2_STEP(abcd, efgh, w2, 40);
+    w2 = SHA2_SCHED(w2, w3, w0, w1); SHA2_STEP(abcd, efgh, w3, 44);
+    w3 = SHA2_SCHED(w3, w0, w1, w2); SHA2_STEP(abcd, efgh, w0, 48);
+    SHA2_STEP(abcd, efgh, w1, 52);
+    SHA2_STEP(abcd, efgh, w2, 56);
+    /* Final group (rounds 60..63): only efgh[3] (h2[7]) is needed for leading-zero check */
+    uint32x4_t wk60 = vaddq_u32(w3, vld1q_u32(SHA_K + 60));
+    efgh = vsha256h2q_u32(efgh, abcd, wk60);
+    return SHA_IV[7] + vgetq_lane_u32(efgh, 3);
+}
+
+/* 4-way interleaved ARMv8 SHA-256 hardware pipeline per core to saturate Oryon dual SHA pipelines */
+static inline void sha256d_hw_4x(
+    uint32x4_t mid_abcd, uint32x4_t mid_efgh,
+    uint32x4_t iv_abcd, uint32x4_t iv_efgh,
+    uint32x4_t w0_base, uint32x4_t w1_base, uint32x4_t w2_base, uint32x4_t w3_base,
+    uint32_t nonce0, uint32_t out_h7[4]
+) {
+    uint32x4_t w0a = vsetq_lane_u32(jtech_bswap32(nonce0 + 0U), w0_base, 3);
+    uint32x4_t w0b = vsetq_lane_u32(jtech_bswap32(nonce0 + 1U), w0_base, 3);
+    uint32x4_t w0c = vsetq_lane_u32(jtech_bswap32(nonce0 + 2U), w0_base, 3);
+    uint32x4_t w0d = vsetq_lane_u32(jtech_bswap32(nonce0 + 3U), w0_base, 3);
+    uint32x4_t w1a = w1_base, w1b = w1_base, w1c = w1_base, w1d = w1_base;
+    uint32x4_t w2a = w2_base, w2b = w2_base, w2c = w2_base, w2d = w2_base;
+    uint32x4_t w3a = w3_base, w3b = w3_base, w3c = w3_base, w3d = w3_base;
+
+    uint32x4_t aa = mid_abcd, ea = mid_efgh;
+    uint32x4_t ab = mid_abcd, eb = mid_efgh;
+    uint32x4_t ac = mid_abcd, ec = mid_efgh;
+    uint32x4_t ad = mid_abcd, ed = mid_efgh;
+
+    #define STEP4(W0, W1, W2, W3, KO) do { \
+        SHA2_STEP(aa, ea, (W0), (KO)); SHA2_STEP(ab, eb, (W1), (KO)); \
+        SHA2_STEP(ac, ec, (W2), (KO)); SHA2_STEP(ad, ed, (W3), (KO)); \
+    } while (0)
+    #define SCHED4(A0,A1,A2,A3, B0,B1,B2,B3, C0,C1,C2,C3, D0,D1,D2,D3) do { \
+        A0 = SHA2_SCHED(A0,A1,A2,A3); B0 = SHA2_SCHED(B0,B1,B2,B3); \
+        C0 = SHA2_SCHED(C0,C1,C2,C3); D0 = SHA2_SCHED(D0,D1,D2,D3); \
+    } while (0)
+
+    STEP4(w0a, w0b, w0c, w0d, 0);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 4);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 8);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 12);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 16);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 20);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 24);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 28);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 32);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 36);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 40);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 44);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 48);
+    STEP4(w1a,w1b,w1c,w1d, 52);
+    STEP4(w2a,w2b,w2c,w2d, 56);
+    STEP4(w3a,w3b,w3c,w3d, 60);
+
+    w0a = vaddq_u32(aa, mid_abcd); w1a = vaddq_u32(ea, mid_efgh);
+    w0b = vaddq_u32(ab, mid_abcd); w1b = vaddq_u32(eb, mid_efgh);
+    w0c = vaddq_u32(ac, mid_abcd); w1c = vaddq_u32(ec, mid_efgh);
+    w0d = vaddq_u32(ad, mid_abcd); w1d = vaddq_u32(ed, mid_efgh);
+
+    const uint32_t pad0[4] = {0x80000000U, 0U, 0U, 0U};
+    const uint32_t pad1[4] = {0U, 0U, 0U, 0x00000100U};
+    uint32x4_t p0v = vld1q_u32(pad0), p1v = vld1q_u32(pad1);
+    w2a = p0v; w2b = p0v; w2c = p0v; w2d = p0v;
+    w3a = p1v; w3b = p1v; w3c = p1v; w3d = p1v;
+
+    aa = iv_abcd; ea = iv_efgh;
+    ab = iv_abcd; eb = iv_efgh;
+    ac = iv_abcd; ec = iv_efgh;
+    ad = iv_abcd; ed = iv_efgh;
+
+    STEP4(w0a, w0b, w0c, w0d, 0);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 4);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 8);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 12);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 16);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 20);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 24);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 28);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 32);
+    SCHED4(w0a,w1a,w2a,w3a, w0b,w1b,w2b,w3b, w0c,w1c,w2c,w3c, w0d,w1d,w2d,w3d); STEP4(w1a,w1b,w1c,w1d, 36);
+    SCHED4(w1a,w2a,w3a,w0a, w1b,w2b,w3b,w0b, w1c,w2c,w3c,w0c, w1d,w2d,w3d,w0d); STEP4(w2a,w2b,w2c,w2d, 40);
+    SCHED4(w2a,w3a,w0a,w1a, w2b,w3b,w0b,w1b, w2c,w3c,w0c,w1c, w2d,w3d,w0d,w1d); STEP4(w3a,w3b,w3c,w3d, 44);
+    SCHED4(w3a,w0a,w1a,w2a, w3b,w0b,w1b,w2b, w3c,w0c,w1c,w2c, w3d,w0d,w1d,w2d); STEP4(w0a,w0b,w0c,w0d, 48);
+    STEP4(w1a,w1b,w1c,w1d, 52);
+    STEP4(w2a,w2b,w2c,w2d, 56);
+
+    uint32x4_t k60 = vld1q_u32(SHA_K + 60);
+    ea = vsha256h2q_u32(ea, aa, vaddq_u32(w3a, k60));
+    eb = vsha256h2q_u32(eb, ab, vaddq_u32(w3b, k60));
+    ec = vsha256h2q_u32(ec, ac, vaddq_u32(w3c, k60));
+    ed = vsha256h2q_u32(ed, ad, vaddq_u32(w3d, k60));
+
+    out_h7[0] = SHA_IV[7] + vgetq_lane_u32(ea, 3);
+    out_h7[1] = SHA_IV[7] + vgetq_lane_u32(eb, 3);
+    out_h7[2] = SHA_IV[7] + vgetq_lane_u32(ec, 3);
+    out_h7[3] = SHA_IV[7] + vgetq_lane_u32(ed, 3);
+    #undef STEP4
+    #undef SCHED4
+}
+#endif
+
 /* =========================================================================
  * External C ABI: Scan [nonce_start, nonce_start + count) for shares where
- * Bitcoin display-endian SHA-256d hash has >= `min_leading_zero_bits` zeros
- * (i.e. raw word h2[7] byte-swapped has >= min_leading_zero_bits leading zeros).
- * Returns number of shares found (up to `max_out`), writing host-uint32 nonces to `out_nonces`.
+ * Bitcoin display-endian SHA-256d hash has >= `min_leading_zero_bits` zeros.
  * ========================================================================= */
-int btc_scan_midstate_range(
+JTECH_EXPORT int btc_scan_midstate_range(
     const uint8_t header80[80],
     uint32_t nonce_start,
     uint32_t count,
@@ -199,15 +415,21 @@ int btc_scan_midstate_range(
     uint32_t mid[8], tail3[3];
     btc_compute_midstate(header80, mid, tail3);
     int found_cnt = 0;
+    if (count == 0U || max_out <= 0) {
+        if (elapsed_ms_out) *elapsed_ms_out = 0.0;
+        return 0;
+    }
 
 #if defined(_OPENMP)
-    omp_set_num_threads(n_threads);
+    if (n_threads > 0) omp_set_num_threads(n_threads);
+#else
+    (void)n_threads;
 #endif
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double t0 = jtech_now_sec();
 
 #if HAS_AVX512
     uint32_t n_batches = count / 16U;
+    uint32_t rem_start = n_batches * 16U;
     #pragma omp parallel shared(found_cnt, out_nonces)
     {
         __m512i v_mid[8], v_iv[8];
@@ -227,9 +449,9 @@ int btc_scan_midstate_range(
         for (uint32_t b = 0; b < n_batches; ++b) {
             uint32_t base_n = nonce_start + b * 16U;
             uint32_t n_be[16];
-            for (int l = 0; l < 16; ++l) n_be[l] = bswap32(base_n + (uint32_t)l);
+            for (int l = 0; l < 16; ++l) n_be[l] = jtech_bswap32(base_n + (uint32_t)l);
 
-            __m512i W[64], h1[8], h2[8];
+            __m512i W[64], h1[8];
             W[0] = v_t0; W[1] = v_t1; W[2] = v_t2;
             W[3] = _mm512_loadu_si512((const __m512i *)n_be);
             W[4] = v_pad;
@@ -243,13 +465,13 @@ int btc_scan_midstate_range(
             W[15] = v_len2;
             __m512i v_h7 = sha256_compress_16way_block2_r61(v_iv, W);
 
-            /* Bitcoin display-endian leading zeros live in bswap32(h2[7]) == bswap32(IV[7] + e_61)! */
             uint32_t h7[16];
             _mm512_storeu_si512((__m512i *)h7, v_h7);
             for (int l = 0; l < 16; ++l) {
-                uint32_t top = bswap32(h7[l]);
-                int lz = (top == 0U) ? 32 : __builtin_clz(top);
-                if (lz >= min_leading_zero_bits) {
+                uint32_t top = jtech_bswap32(h7[l]);
+                int lz = jtech_clz32(top);
+                if (lz >= min_leading_zero_bits || (top == 0U && min_leading_zero_bits > 32 && full_hash_meets_lz(header80, base_n + (uint32_t)l, min_leading_zero_bits))) {
+                    if (top == 0U && min_leading_zero_bits > 32 && !full_hash_meets_lz(header80, base_n + (uint32_t)l, min_leading_zero_bits)) continue;
                     #pragma omp critical
                     {
                         if (found_cnt < max_out) out_nonces[found_cnt++] = base_n + (uint32_t)l;
@@ -258,23 +480,73 @@ int btc_scan_midstate_range(
             }
         }
     }
-#else
-    for (uint32_t i = 0; i < count; ++i) {
-        uint8_t hdr[80], h32[32];
-        memcpy(hdr, header80, 80);
-        uint32_t n = nonce_start + i;
-        hdr[76] = (uint8_t)(n & 0xFF); hdr[77] = (uint8_t)((n >> 8) & 0xFF);
-        hdr[78] = (uint8_t)((n >> 16) & 0xFF); hdr[79] = (uint8_t)((n >> 24) & 0xFF);
-        btc_sha256d_header(hdr, h32);
-        uint32_t top = ((uint32_t)h32[31] << 24) | ((uint32_t)h32[30] << 16) | ((uint32_t)h32[29] << 8) | h32[28];
-        int lz = (top == 0U) ? 32 : __builtin_clz(top);
-        if (lz >= min_leading_zero_bits && found_cnt < max_out) out_nonces[found_cnt++] = n;
+#elif HAS_ARM_SHA2
+    uint32_t n_batches = count / 4U;
+    uint32_t rem_start = n_batches * 4U;
+    const uint32x4_t mid_abcd = vld1q_u32(mid);
+    const uint32x4_t mid_efgh = vld1q_u32(mid + 4);
+    const uint32x4_t iv_abcd  = vld1q_u32(SHA_IV);
+    const uint32x4_t iv_efgh  = vld1q_u32(SHA_IV + 4);
+    const uint32_t w0_arr[4] = {tail3[0], tail3[1], tail3[2], 0U};
+    const uint32_t w1_arr[4] = {0x80000000U, 0U, 0U, 0U};
+    const uint32_t w2_arr[4] = {0U, 0U, 0U, 0U};
+    const uint32_t w3_arr[4] = {0U, 0U, 0U, 0x00000280U};
+    const uint32x4_t w0_base = vld1q_u32(w0_arr);
+    const uint32x4_t w1_base = vld1q_u32(w1_arr);
+    const uint32x4_t w2_base = vld1q_u32(w2_arr);
+    const uint32x4_t w3_base = vld1q_u32(w3_arr);
+
+    #pragma omp parallel for schedule(static) shared(found_cnt, out_nonces)
+    for (int64_t b = 0; b < (int64_t)n_batches; ++b) {
+        uint32_t base_n = nonce_start + (uint32_t)b * 4U;
+        uint32_t h7[4];
+        sha256d_hw_4x(mid_abcd, mid_efgh, iv_abcd, iv_efgh, w0_base, w1_base, w2_base, w3_base, base_n, h7);
+        for (int l = 0; l < 4; ++l) {
+            uint32_t top = jtech_bswap32(h7[l]);
+            int lz = jtech_clz32(top);
+            if (lz >= min_leading_zero_bits || (top == 0U && min_leading_zero_bits > 32)) {
+                if (top == 0U && min_leading_zero_bits > 32 && !full_hash_meets_lz(header80, base_n + (uint32_t)l, min_leading_zero_bits)) continue;
+                #pragma omp critical
+                {
+                    if (found_cnt < max_out) out_nonces[found_cnt++] = base_n + (uint32_t)l;
+                }
+            }
+        }
     }
+#else
+    uint32_t rem_start = 0U;
+    #pragma omp parallel for schedule(static) shared(found_cnt, out_nonces)
+    for (int64_t i = 0; i < (int64_t)count; ++i) {
+        uint32_t n = nonce_start + (uint32_t)i;
+        uint32_t h7 = sha256_block2_r61_scalar(mid, tail3, n);
+        uint32_t top = jtech_bswap32(h7);
+        int lz = jtech_clz32(top);
+        if (lz >= min_leading_zero_bits || (top == 0U && min_leading_zero_bits > 32)) {
+            if (top == 0U && min_leading_zero_bits > 32 && !full_hash_meets_lz(header80, n, min_leading_zero_bits)) continue;
+            #pragma omp critical
+            {
+                if (found_cnt < max_out) out_nonces[found_cnt++] = n;
+            }
+        }
+    }
+    rem_start = count;
 #endif
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
+    /* Exact tail scan for count % batch_width != 0 */
+    for (uint32_t i = rem_start; i < count; ++i) {
+        uint32_t n = nonce_start + i;
+        uint32_t h7 = sha256_block2_r61_scalar(mid, tail3, n);
+        uint32_t top = jtech_bswap32(h7);
+        int lz = jtech_clz32(top);
+        if (lz >= min_leading_zero_bits || (top == 0U && min_leading_zero_bits > 32)) {
+            if (top == 0U && min_leading_zero_bits > 32 && !full_hash_meets_lz(header80, n, min_leading_zero_bits)) continue;
+            if (found_cnt < max_out) out_nonces[found_cnt++] = n;
+        }
+    }
+
+    double t1 = jtech_now_sec();
     if (elapsed_ms_out) {
-        *elapsed_ms_out = ((t1.tv_sec - t0.tv_sec) * 1e3) + ((t1.tv_nsec - t0.tv_nsec) * 1e-6);
+        *elapsed_ms_out = (t1 - t0) * 1e3;
     }
     return found_cnt;
 }

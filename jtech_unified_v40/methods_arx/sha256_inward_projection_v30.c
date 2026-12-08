@@ -10,22 +10,16 @@
  *        recovery of unknown ARX operands + carry manifolds under partial bit observations.
  */
 #include "tri_machine_hal.h"
+#include "../qec_realtime/platform_compat.h"
+#include "../qec_realtime/simd16_hal.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_OPENMP)
 #include <omp.h>
-#endif
-
-#if defined(__AVX512F__)
-#include <immintrin.h>
-#define HAS_AVX512 1
-#else
-#define HAS_AVX512 0
 #endif
 
 static const uint32_t IV[8] = {
@@ -241,13 +235,13 @@ static int solve_beyond_r16_leading_zeros(
             int lz = 0;
             for (int w = 0; w < 8; ++w) {
                 if (dig[w] == 0U) { lz += 32; }
-                else { lz += __builtin_clz(dig[w]); break; }
+                else { lz += jtech_clz32(dig[w]); break; }
             }
             /* Also count total zero bits across H[d..3] & H[4+d..7] + leading zeros in H[0..d-1] */
             int total_pinned_zeros = 0;
             for (int w = 0; w < 8; ++w) {
                 if (dig[w] == 0U) total_pinned_zeros += 32;
-                else total_pinned_zeros += __builtin_clz(dig[w]);
+                else total_pinned_zeros += jtech_clz32(dig[w]);
             }
             if (lz >= target_zero_bits || (d > 0 && total_pinned_zeros >= target_zero_bits && dig[0] < (1U << (32 - 20)))) {
                 #pragma omp critical
@@ -281,29 +275,27 @@ static int solve_beyond_r16_leading_zeros(
  * on 1,000 hard partially-observed ARX carry-manifold recovery instances (where 50% of
  * x and y bits are erased and must be projected inward solely from Z + surviving bits)!
  * ========================================================================= */
-#if HAS_AVX512
 static void run_arx_relay_bp_benchmark(void) {
     /* Exact belief propagation over 32 full-adder factors linking (x_i, y_i, c_i, c_{i+1}) given z_i!
      * For each bit i in 0..31, given z_i in {0,1}, there are ONLY 4 valid configurations of (x_i, y_i, c_i, c_{i+1}):
      *   If z_i == 0: (0,0,0->0), (1,1,0->1), (1,0,1->1), (0,1,1->1)
      *   If z_i == 1: (1,0,0->0), (0,1,0->0), (0,0,1->0), (1,1,1->1)
-     * We run exact log-domain max-product (min-sum) factor updates in 16-lane AVX-512! */
+     * We run exact log-domain max-product (min-sum) factor updates in 16-lane simd16! */
     static const float GAMMA_16[16] = {
         0.00f, 0.10f, 0.15f, 0.20f, 0.25f, 0.30f, 0.35f, 0.40f,
         0.45f, 0.50f, 0.55f, 0.60f, 0.65f, 0.70f, 0.75f, 0.80f
     };
-    const __m512 v_gamma = _mm512_loadu_ps(GAMMA_16);
-    const __m512 v_1mg   = _mm512_sub_ps(_mm512_set1_ps(1.0f), v_gamma);
-    const __m512 v_big   = _mm512_set1_ps(1e20f);
-    const __m512 v_zero  = _mm512_setzero_ps();
+    const v16f v_gamma = v16f_loadu(GAMMA_16);
+    const v16f v_1mg   = v16f_sub(v16f_set1(1.0f), v_gamma);
+    const v16f v_big   = v16f_set1(1e20f);
+    const v16f v_zero  = v16f_zero();
 
     uint64_t rng = 0xA8C020261208ULL;
     int n_tests = 2000;
     int flat_exact = 0, relay_exact = 0;
     double flat_bit_acc = 0.0, relay_bit_acc = 0.0;
 
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
+    double t0 = jtech_now_sec();
 
     for (int s = 0; s < n_tests; ++s) {
         uint32_t x_true = (uint32_t)xorshift64(&rng);
@@ -321,12 +313,12 @@ static void run_arx_relay_bp_benchmark(void) {
             ly[i] = obs_y ? (yb ? -12.0f : 12.0f) : 0.0f;
         }
 
-        /* 16-lane AVX-512 factor-graph BP: lane 0 = flat flooding (gamma=0, no pert); lanes 1..15 = disordered Relay-BP */
-        __m512 c_fwd[33], c_bwd[33]; /* carry messages c_i -> bit i and bit i -> c_i */
+        /* 16-lane factor-graph BP: lane 0 = flat flooding (gamma=0, no pert); lanes 1..15 = disordered Relay-BP */
+        v16f c_fwd[33], c_bwd[33]; /* carry messages c_i -> bit i and bit i -> c_i */
         for (int i = 0; i <= 32; ++i) { c_fwd[i] = v_zero; c_bwd[i] = v_zero; }
-        c_fwd[0] = _mm512_set1_ps(20.0f); /* c_0 == 0 exact */
+        c_fwd[0] = v16f_set1(20.0f); /* c_0 == 0 exact */
 
-        __m512 vx[32], vy[32];
+        v16f vx[32], vy[32];
         for (int i = 0; i < 32; ++i) {
             float px[16], py[16];
             px[0] = lx[i]; py[0] = ly[i];
@@ -336,12 +328,12 @@ static void run_arx_relay_bp_benchmark(void) {
                 px[l] = (lx[i] == 0.0f) ? dx : lx[i];
                 py[l] = (ly[i] == 0.0f) ? dy : ly[i];
             }
-            vx[i] = _mm512_loadu_ps(px);
-            vy[i] = _mm512_loadu_ps(py);
+            vx[i] = v16f_loadu(px);
+            vy[i] = v16f_loadu(py);
         }
 
-        /* 12 iterations of exact min-sum forward-backward carry-chain propagation across all 16 ZMM lanes */
-        __m512 post_x[32], post_y[32];
+        /* 12 iterations of exact min-sum forward-backward carry-chain propagation across all 16 lanes */
+        v16f post_x[32], post_y[32];
         for (int it = 0; it < 12; ++it) {
             for (int i = 0; i < 32; ++i) {
                 int zi = (z_obs >> i) & 1;
@@ -350,51 +342,51 @@ static void run_arx_relay_bp_benchmark(void) {
                 static const int T1[4][4] = {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {1,1,1,1}};
                 const int (*T)[4] = zi ? T1 : T0;
 
-                __m512 c0_out = v_big, c1_out = v_big;
-                __m512 c0_in  = v_big, c1_in  = v_big;
-                __m512 x0 = v_big, x1 = v_big, y0 = v_big, y1 = v_big;
+                v16f c0_out = v_big, c1_out = v_big;
+                v16f c0_in  = v_big, c1_in  = v_big;
+                v16f x0 = v_big, x1 = v_big, y0 = v_big, y1 = v_big;
 
                 for (int k = 0; k < 4; ++k) {
                     /* Energy = sum of penalty for choosing bit=1 (if llr>0) or bit=0 (if llr<0):
                      * Using half-LLR cost: cost(b) = (b ? 0.5*llr : -0.5*llr), minimized! */
-                    __m512 ex = T[k][0] ? vx[i] : _mm512_sub_ps(v_zero, vx[i]);
-                    __m512 ey = T[k][1] ? vy[i] : _mm512_sub_ps(v_zero, vy[i]);
-                    __m512 eci = T[k][2] ? c_fwd[i] : _mm512_sub_ps(v_zero, c_fwd[i]);
-                    __m512 eco = (i < 31) ? (T[k][3] ? c_bwd[i + 1] : _mm512_sub_ps(v_zero, c_bwd[i + 1])) : v_zero;
-                    __m512 e_tot = _mm512_mul_ps(_mm512_set1_ps(0.5f), _mm512_add_ps(_mm512_add_ps(ex, ey), _mm512_add_ps(eci, eco)));
+                    v16f ex = T[k][0] ? vx[i] : v16f_sub(v_zero, vx[i]);
+                    v16f ey = T[k][1] ? vy[i] : v16f_sub(v_zero, vy[i]);
+                    v16f eci = T[k][2] ? c_fwd[i] : v16f_sub(v_zero, c_fwd[i]);
+                    v16f eco = (i < 31) ? (T[k][3] ? c_bwd[i + 1] : v16f_sub(v_zero, c_bwd[i + 1])) : v_zero;
+                    v16f e_tot = v16f_mul(v16f_set1(0.5f), v16f_add(v16f_add(ex, ey), v16f_add(eci, eco)));
 
                     /* Extrinsic for cout */
-                    __m512 e_no_co = _mm512_mul_ps(_mm512_set1_ps(0.5f), _mm512_add_ps(_mm512_add_ps(ex, ey), eci));
-                    if (T[k][3] == 0) c0_out = _mm512_min_ps(c0_out, e_no_co);
-                    else              c1_out = _mm512_min_ps(c1_out, e_no_co);
+                    v16f e_no_co = v16f_mul(v16f_set1(0.5f), v16f_add(v16f_add(ex, ey), eci));
+                    if (T[k][3] == 0) c0_out = v16f_min(c0_out, e_no_co);
+                    else              c1_out = v16f_min(c1_out, e_no_co);
 
                     /* Extrinsic for cin */
-                    __m512 e_no_ci = _mm512_mul_ps(_mm512_set1_ps(0.5f), _mm512_add_ps(_mm512_add_ps(ex, ey), eco));
-                    if (T[k][2] == 0) c0_in = _mm512_min_ps(c0_in, e_no_ci);
-                    else              c1_in = _mm512_min_ps(c1_in, e_no_ci);
+                    v16f e_no_ci = v16f_mul(v16f_set1(0.5f), v16f_add(v16f_add(ex, ey), eco));
+                    if (T[k][2] == 0) c0_in = v16f_min(c0_in, e_no_ci);
+                    else              c1_in = v16f_min(c1_in, e_no_ci);
 
                     /* Posterior for x and y */
-                    if (T[k][0] == 0) x0 = _mm512_min_ps(x0, e_tot); else x1 = _mm512_min_ps(x1, e_tot);
-                    if (T[k][1] == 0) y0 = _mm512_min_ps(y0, e_tot); else y1 = _mm512_min_ps(y1, e_tot);
+                    if (T[k][0] == 0) x0 = v16f_min(x0, e_tot); else x1 = v16f_min(x1, e_tot);
+                    if (T[k][1] == 0) y0 = v16f_min(y0, e_tot); else y1 = v16f_min(y1, e_tot);
                 }
                 if (i < 31) {
-                    __m512 new_cf = _mm512_sub_ps(c1_out, c0_out);
-                    c_fwd[i + 1] = _mm512_fmadd_ps(v_gamma, c_fwd[i + 1], _mm512_mul_ps(v_1mg, new_cf));
+                    v16f new_cf = v16f_sub(c1_out, c0_out);
+                    c_fwd[i + 1] = v16f_fmadd(v_gamma, c_fwd[i + 1], v16f_mul(v_1mg, new_cf));
                 }
                 if (i > 0) {
-                    __m512 new_cb = _mm512_sub_ps(c1_in, c0_in);
-                    c_bwd[i] = _mm512_fmadd_ps(v_gamma, c_bwd[i], _mm512_mul_ps(v_1mg, new_cb));
+                    v16f new_cb = v16f_sub(c1_in, c0_in);
+                    c_bwd[i] = v16f_fmadd(v_gamma, c_bwd[i], v16f_mul(v_1mg, new_cb));
                 }
-                post_x[i] = _mm512_sub_ps(x1, x0);
-                post_y[i] = _mm512_sub_ps(y1, y0);
+                post_x[i] = v16f_sub(x1, x0);
+                post_y[i] = v16f_sub(y1, y0);
             }
         }
 
         /* Evaluate lane 0 (flat BP) vs best converged lane in 0..15 (16-lane Disordered Relay-BP) */
         uint32_t x_hat[16] = {0}, y_hat[16] = {0};
         for (int i = 0; i < 32; ++i) {
-            uint16_t mx = (uint16_t)_mm512_cmp_ps_mask(post_x[i], v_zero, _CMP_LT_OQ);
-            uint16_t my = (uint16_t)_mm512_cmp_ps_mask(post_y[i], v_zero, _CMP_LT_OQ);
+            uint16_t mx = (uint16_t)v16f_cmp_lt_mask(post_x[i], v_zero);
+            uint16_t my = (uint16_t)v16f_cmp_lt_mask(post_y[i], v_zero);
             for (int l = 0; l < 16; ++l) {
                 if ((mx >> l) & 1u) x_hat[l] |= (1U << i);
                 if ((my >> l) & 1u) y_hat[l] |= (1U << i);
@@ -402,7 +394,7 @@ static void run_arx_relay_bp_benchmark(void) {
         }
 
         if ((x_hat[0] + y_hat[0]) == z_obs) flat_exact++;
-        flat_bit_acc += (64 - __builtin_popcount(x_hat[0] ^ x_true) - __builtin_popcount(y_hat[0] ^ y_true)) / 64.0;
+        flat_bit_acc += (64 - jtech_popcnt32(x_hat[0] ^ x_true) - jtech_popcnt32(y_hat[0] ^ y_true)) / 64.0;
 
         int best_l = 0, any_exact = 0;
         for (int l = 0; l < 16; ++l) {
@@ -413,17 +405,16 @@ static void run_arx_relay_bp_benchmark(void) {
             }
         }
         if (any_exact) relay_exact++;
-        relay_bit_acc += (64 - __builtin_popcount(x_hat[best_l] ^ x_true) - __builtin_popcount(y_hat[best_l] ^ y_true)) / 64.0;
+        relay_bit_acc += (64 - jtech_popcnt32(x_hat[best_l] ^ x_true) - jtech_popcnt32(y_hat[best_l] ^ y_true)) / 64.0;
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    double elapsed_us = ((t1.tv_sec - t0.tv_sec) * 1e6) + ((t1.tv_nsec - t0.tv_nsec) * 1e-3);
+    double t1 = jtech_now_sec();
+    double elapsed_us = (t1 - t0) * 1e6;
     printf("ARX_CARRY_RELAY_BP[AVX512-16way]: instances=%d flat_exact=%d (%.2f%%, bit_acc=%.2f%%) relay16_exact=%d (%.2f%%, bit_acc=%.2f%%) latency=%.3fus/inst\n",
            n_tests, flat_exact, 100.0 * flat_exact / n_tests, 100.0 * flat_bit_acc / n_tests,
            relay_exact, 100.0 * relay_exact / n_tests, 100.0 * relay_bit_acc / n_tests,
            elapsed_us / n_tests);
 }
-#endif
 
 int main(int argc, char **argv) {
     int n_threads = (argc > 1) ? atoi(argv[1]) : 2;
@@ -437,8 +428,7 @@ int main(int argc, char **argv) {
 
     for (int r_idx = 0; r_idx < 4; ++r_idx) {
         int R = (r_idx == 0) ? 8 : (r_idx == 1) ? 10 : (r_idx == 2) ? 12 : 16;
-        struct timespec t0, t1;
-        clock_gettime(CLOCK_MONOTONIC, &t0);
+        double t0 = jtech_now_sec();
         int ok_cnt = 0;
         uint32_t sample_w16[16] = {0};
         for (int s = 0; s < 10000; ++s) {
@@ -453,8 +443,8 @@ int main(int argc, char **argv) {
                 if (s == 0) memcpy(sample_w16, w16, sizeof(sample_w16));
             }
         }
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        double us = (((t1.tv_sec - t0.tv_sec) * 1e6) + ((t1.tv_nsec - t0.tv_nsec) * 1e-3)) / 10000.0;
+        double t1 = jtech_now_sec();
+        double us = ((t1 - t0) * 1e6) / 10000.0;
         printf("EXACT_256BIT_PREIMAGE[R=%2d hal=%s isa=0x%x]: verified=%d/10000 (256/256 bits EXACT) avg_latency=%.3fus/preimage w0=0x%08x w15=0x%08x\n",
                R, backend, isa, ok_cnt, us, sample_w16[0], sample_w16[15]);
         if (R == 16) {
@@ -471,14 +461,13 @@ int main(int argc, char **argv) {
         int R = beyond_R[i], zbits = beyond_bits[i];
         uint32_t w16[16] = {0}, dig[8] = {0};
         uint64_t trials = 0;
-        struct timespec t0, t1;
-        clock_gettime(CLOCK_MONOTONIC, &t0);
+        double t0 = jtech_now_sec();
         int ok = solve_beyond_r16_leading_zeros(R, zbits, 4000000ULL, n_threads, w16, &trials);
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        double ms = (((t1.tv_sec - t0.tv_sec) * 1e3) + ((t1.tv_nsec - t0.tv_nsec) * 1e-6));
+        double t1 = jtech_now_sec();
+        double ms = (t1 - t0) * 1e3;
         sha256_forward(w16, R, dig);
         int tot_z = 0;
-        for (int w = 0; w < 8; ++w) tot_z += (dig[w] == 0U) ? 32 : __builtin_clz(dig[w]);
+        for (int w = 0; w < 8; ++w) tot_z += (dig[w] == 0U) ? 32 : jtech_clz32(dig[w]);
         printf("BEYOND_R16_WALL[R=%2d thr=%d]: found=%d pinned_zero_bits=%d trials=%llu time=%.2fms H0=%08x H1=%08x H2=%08x H3=%08x\n",
                R, n_threads, ok, tot_z, (unsigned long long)trials, ms, dig[0], dig[1], dig[2], dig[3]);
         if (ok) {
@@ -488,9 +477,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* 3. 16-Lane AVX-512 Disordered Relay-BP on SHA-256 32-Bit ARX Carry Manifold */
-#if HAS_AVX512
+    /* 3. 16-Lane Disordered Relay-BP on SHA-256 32-Bit ARX Carry Manifold */
     run_arx_relay_bp_benchmark();
-#endif
     return 0;
 }
