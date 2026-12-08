@@ -10,11 +10,14 @@ Cleanly separates:
 from __future__ import annotations
 
 import ctypes
+import hmac
 import json
 import os
+import queue
 import socket
 import struct
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -303,3 +306,228 @@ class StratumV1TCPClientSource:
     def close(self) -> None:
         if self.sock:
             self.sock.close()
+
+
+class DistributedSliceDispatcher:
+    """
+    Phase 4 DISTRIBUTED_WORKER_MODE TCP/JSON work-slice dispatcher + HMAC Ledger recorder.
+    Routes pending WorkSlice ranges to connected workers without coupling protocol/Stratum
+    framing to any specific silicon Method.
+    """
+
+    def __init__(
+        self,
+        stratum_client: StratumV1TCPClientSource | None = None,
+        ledger=None,
+        host: str = "127.0.0.1",
+        port: int = 0,
+    ) -> None:
+        self.host = host
+        self.port = port
+        self.stratum_client = stratum_client
+        if ledger is None:
+            from sheaf_verify import Ledger
+            ledger = Ledger()
+        self.ledger = ledger
+        self._slices: dict[tuple[str, str, str], WorkSlice] = {}
+        self._queue: queue.Queue[WorkSlice] = queue.Queue()
+        self._lock = threading.Lock()
+        self._stop_ev = threading.Event()
+        self._sock: socket.socket | None = None
+        self._thread: threading.Thread | None = None
+        self._handlers: list[threading.Thread] = []
+        self.accepted_shares = 0
+        self.rejected_shares = 0
+        self.total_hashes = 0
+
+    def enqueue_slice(self, ws: WorkSlice) -> None:
+        key = (ws.job_id, ws.extranonce2_hex, ws.version_hex)
+        self._slices[key] = ws
+        self._queue.put(ws)
+        with self._lock:
+            self.ledger.append_event("slice_enqueued", {
+                "job_id": ws.job_id,
+                "extranonce2": ws.extranonce2_hex,
+                "version": ws.version_hex,
+                "nonce_start": ws.nonce_start,
+                "nonce_count": ws.nonce_count,
+                "min_zero_bits": ws.min_zero_bits,
+            })
+
+    def start(self) -> int:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind((self.host, self.port))
+        srv.listen(32)
+        srv.settimeout(0.2)
+        self._sock = srv
+        self.port = srv.getsockname()[1]
+        self._thread = threading.Thread(target=self._accept_loop, daemon=True)
+        self._thread.start()
+        return self.port
+
+    def _accept_loop(self) -> None:
+        assert self._sock is not None
+        while not self._stop_ev.is_set():
+            try:
+                conn, addr = self._sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            t = threading.Thread(target=self._handle_conn, args=(conn, addr), daemon=True)
+            t.start()
+            self._handlers.append(t)
+
+    def _handle_conn(self, conn: socket.socket, addr) -> None:
+        with conn:
+            f_in = conn.makefile("r", encoding="utf-8")
+            for line in f_in:
+                line = line.strip()
+                if not line:
+                    continue
+                req = json.loads(line)
+                op = req.get("op")
+                if op == "pull_slice":
+                    try:
+                        ws = self._queue.get_nowait()
+                    except queue.Empty:
+                        resp = {"op": "done"}
+                    else:
+                        with self._lock:
+                            self.ledger.append_event("slice_dispatched", {
+                                "worker_id": req.get("worker_id", "unknown"),
+                                "peer": f"{addr[0]}:{addr[1]}",
+                                "job_id": ws.job_id,
+                                "extranonce2": ws.extranonce2_hex,
+                                "nonce_start": ws.nonce_start,
+                                "nonce_count": ws.nonce_count,
+                            })
+                        resp = {
+                            "op": "work_slice",
+                            "slice": {
+                                "job_id": ws.job_id,
+                                "header80_hex": ws.header80.hex(),
+                                "version_hex": ws.version_hex,
+                                "extranonce2_hex": ws.extranonce2_hex,
+                                "ntime_hex": ws.ntime_hex,
+                                "nonce_start": ws.nonce_start,
+                                "nonce_count": ws.nonce_count,
+                                "min_zero_bits": ws.min_zero_bits,
+                            },
+                        }
+                elif op == "submit_result":
+                    key = (req["job_id"], req["extranonce2_hex"], req["version_hex"])
+                    ws = self._slices.get(key)
+                    acc = 0
+                    rej = 0
+                    nonces = [int(n) for n in req.get("nonces", [])]
+                    hashes = int(req.get("hashes_checked", 0))
+                    with self._lock:
+                        self.total_hashes += hashes
+                        for n in nonces:
+                            ok = False
+                            if self.stratum_client is not None and ws is not None:
+                                r_msg = self.stratum_client.submit_share(ws, n)
+                                ok = (r_msg.get("result") is True)
+                            if ok:
+                                acc += 1
+                                self.accepted_shares += 1
+                            else:
+                                rej += 1
+                                self.rejected_shares += 1
+                            self.ledger.append_event("share_receipt", {
+                                "worker_id": req.get("worker_id", "unknown"),
+                                "method": req.get("method_name", ""),
+                                "job_id": req["job_id"],
+                                "nonce": n,
+                                "accepted": ok,
+                            })
+                        self.ledger.append_event("slice_completed", {
+                            "worker_id": req.get("worker_id", "unknown"),
+                            "method": req.get("method_name", ""),
+                            "hashes_checked": hashes,
+                            "elapsed_ms": float(req.get("elapsed_ms", 0.0)),
+                            "shares_found": len(nonces),
+                        })
+                    resp = {"op": "ack", "accepted": acc, "rejected": rej}
+                else:
+                    resp = {"op": "error", "detail": f"unknown op {op}"}
+                conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
+
+    def stop(self) -> None:
+        self._stop_ev.set()
+        if self._sock:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+        if self._thread:
+            self._thread.join(timeout=2.0)
+
+
+class DistributedWorkerClient:
+    """Worker client connecting to DistributedSliceDispatcher over TCP/JSON."""
+
+    def __init__(self, host: str, port: int, method, worker_id: str) -> None:
+        self.host = host
+        self.port = port
+        self.method = method
+        self.worker_id = worker_id
+
+    def run_until_empty(self) -> dict:
+        slices_done = 0
+        total_hashes = 0
+        shares_submitted = 0
+        accepted = 0
+        rejected = 0
+        with socket.create_connection((self.host, self.port), timeout=5.0) as sock:
+            f_in = sock.makefile("r", encoding="utf-8")
+            while True:
+                sock.sendall((json.dumps({
+                    "op": "pull_slice",
+                    "worker_id": self.worker_id,
+                    "backend": getattr(self.method, "name", "unknown"),
+                }) + "\n").encode("utf-8"))
+                msg = json.loads(f_in.readline())
+                if msg.get("op") == "done":
+                    break
+                sl = msg["slice"]
+                ws = WorkSlice(
+                    job_id=sl["job_id"],
+                    header80=bytes.fromhex(sl["header80_hex"]),
+                    version_hex=sl["version_hex"],
+                    extranonce2_hex=sl["extranonce2_hex"],
+                    ntime_hex=sl["ntime_hex"],
+                    nonce_start=int(sl["nonce_start"]),
+                    nonce_count=int(sl["nonce_count"]),
+                    min_zero_bits=int(sl["min_zero_bits"]),
+                )
+                res = self.method.solve(ws, max_out=64)
+                sock.sendall((json.dumps({
+                    "op": "submit_result",
+                    "worker_id": self.worker_id,
+                    "job_id": ws.job_id,
+                    "extranonce2_hex": ws.extranonce2_hex,
+                    "ntime_hex": ws.ntime_hex,
+                    "version_hex": ws.version_hex,
+                    "nonces": res.nonces,
+                    "hashes_checked": res.hashes_checked,
+                    "elapsed_ms": res.elapsed_ms,
+                    "method_name": res.method_name,
+                }) + "\n").encode("utf-8"))
+                ack = json.loads(f_in.readline())
+                slices_done += 1
+                total_hashes += res.hashes_checked
+                shares_submitted += len(res.nonces)
+                accepted += int(ack.get("accepted", 0))
+                rejected += int(ack.get("rejected", 0))
+        return {
+            "worker_id": self.worker_id,
+            "method": getattr(self.method, "name", "unknown"),
+            "slices_done": slices_done,
+            "total_hashes": total_hashes,
+            "shares_submitted": shares_submitted,
+            "accepted": accepted,
+            "rejected": rejected,
+        }

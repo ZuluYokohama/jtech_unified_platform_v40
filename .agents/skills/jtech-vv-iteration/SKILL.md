@@ -11,7 +11,8 @@ description: >-
 
 ## Steps
 1. **Build native targets:**
-   - Windows ARM64: `.\jtech_unified_v40\build_win_arm64.ps1`
+   - Windows ARM64 (Restricted PS 5.1 policy safe): `powershell -ExecutionPolicy Bypass -File .\jtech_unified_v40\build_win_arm64.ps1`
+   - Full qualification wrapper: `powershell -ExecutionPolicy Bypass -File .\jtech_unified_v40\qualify_zenbook.ps1 -IterTag <tag> -Backend hybrid -QecBin v39 -Threads 8`
    - WSL2 Linux ARM64 parity: `wsl -d Ubuntu -- bash -lc "cd /mnt/c/Users/Deving-1/Documents/Warp_speed_1/jtech_unified_platform_v40/jtech_unified_v40 && bash build_all.sh"`
 2. **Dry-run Gate 0-4 check before logging:**
    ```powershell
