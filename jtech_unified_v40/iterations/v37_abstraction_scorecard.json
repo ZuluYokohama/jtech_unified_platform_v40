@@ -1,0 +1,25 @@
+{
+  "version": "v37",
+  "v37_pipeline_output": [
+    "=== V37 COMPOSABLE 64-BIT BLIND FULL-ROUND SHA-256 INVERTER (SEAM DECOMPOSITION) ===",
+    "V37_64BIT_FULL_ROUND_BLIND[thr=2]: solved=452/500 (90.40% exact 64/64-bit FIPS 180-4 round inversion!) avg=0.404ms/round",
+    "=== V37 MULTI-TRANSFORM BOUNDARY SCORECARD (32,768 v32-Neutral-Seam Pairs/Round) ===",
+    "R=16 | XOR_HW=16.0044 (z= +0.28) | RX7_HW=16.0214 (z= +1.37) | NAF_mod=11.1098 (z=+31.88)",
+    "R=18 | XOR_HW=15.9788 (z= -1.36) | RX7_HW=16.0034 (z= +0.22) | NAF_mod=11.1123 (z=+32.12)",
+    "R=19 | XOR_HW=15.9880 (z= -0.77) | RX7_HW=15.9930 (z= -0.45) | NAF_mod=11.1072 (z=+31.63)",
+    "R=20 | XOR_HW=15.9797 (z= -1.30) | RX7_HW=15.9836 (z= -1.05) | NAF_mod=11.0967 (z=+30.62)",
+    "R=22 | XOR_HW=15.9832 (z= -1.07) | RX7_HW=15.9944 (z= -0.36) | NAF_mod=11.1068 (z=+31.59)",
+    "R=24 | XOR_HW=16.0130 (z= +0.83) | RX7_HW=15.9947 (z= -0.34) | NAF_mod=11.1120 (z=+32.09)"
+  ],
+  "unified_loop_output": [
+    "=== JTECHAI UNIFIED ITERATION LOOP [v37] (threads=2) ===",
+    "[TRACK A: BTC STRATUM V1 + R61 EARLY-EXIT] PASS | shares=17/0rej | 1T=24.39 MH/s | 2T=48.29 MH/s",
+    "[TRACK B: SHA-256 BLIND T1/T2 TELEMETRY-BEAM] PASS",
+    "V34_TELEMETRY_BEAM_T1_SIGMA1_CH [thr=2]: tests=500 (32/32 BLIND) | Beam-2=456 (91.20%) | Beam-4=481 (96.20%) | avg=0.276ms/inst",
+    "V34_TELEMETRY_BEAM_T2_SIGMA0_MAJ[thr=2]: tests=500 (32/32 BLIND) | Beam-2=458 (91.60%) | Beam-4=488 (97.60%) | avg=0.241ms/inst",
+    "[TRACK C: GROSS W=6 QEC + KERNELS] PASS | kernels=33",
+    "V29_W6_ROUGH_STREAM100[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=256 rounds=25600 syn_viol=0 t1_16way=22094 t2_relay=545 t3_osd=1681 log_err=0 (pL_cyc=0.000e+00) latency=164.304us/round",
+    "[DELTA vs v36] BTC 1T: +1.07 MH/s | BTC 2T: +2.20 MH/s",
+    "[ITERATION v37 COMPLETE] total_time=4.93s | logged -> iterations/history.jsonl"
+  ]
+}

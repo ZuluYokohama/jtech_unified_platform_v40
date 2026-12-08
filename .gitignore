@@ -1,0 +1,18 @@
+# Compiled outputs & native binaries
+jtech_unified_v40/build/
+*.obj
+*.o
+*.lib
+*.exp
+*.pdb
+*.dll
+*.so
+*.exe
+*.tmp
+
+# Python virtual environments & caches
+jtech_unified_v40/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/

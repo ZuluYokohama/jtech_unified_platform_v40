@@ -1,0 +1,32 @@
+{
+  "version": "v39",
+  "local_collision_r17_26": [
+    "=== V39 ACTIVE LOCAL-COLLISION CANCELLATION (S_16 + 4-Round Cancel R17..20 -> Free R21..25) ===",
+    "R=17 [INJECT] | dA_HW= 1.000/32 (z=-960.00) | dE_HW= 1.000/32 (z=-960.00)",
+    "R=18 [CANCEL] | dA_HW= 5.983/32 (z=-641.06) | dE_HW= 0.000/32 (z=-1024.00)",
+    "R=19 [CANCEL] | dA_HW=10.405/32 (z=-358.05) | dE_HW= 0.000/32 (z=-1024.00)",
+    "R=20 [CANCEL] | dA_HW=15.162/32 (z= -53.62) | dE_HW= 0.000/32 (z=-1024.00)",
+    "R=21 [CANCEL] | dA_HW=15.608/32 (z= -25.08) | dE_HW= 1.000/32 (z=-960.00)",
+    "R=22 [FREE  ] | dA_HW=16.016/32 (z=  +1.02) | dE_HW=12.141/32 (z=-246.95)",
+    "R=23 [FREE  ] | dA_HW=15.985/32 (z=  -0.98) | dE_HW=15.931/32 (z=  -4.40)",
+    "R=24 [FREE  ] | dA_HW=15.999/32 (z=  -0.07) | dE_HW=16.028/32 (z=  +1.78)",
+    "R=25 [FREE  ] | dA_HW=16.010/32 (z=  +0.63) | dE_HW=15.994/32 (z=  -0.40)",
+    "R=26 [FREE  ] | dA_HW=15.967/32 (z=  -2.10) | dE_HW=15.992/32 (z=  -0.54)"
+  ],
+  "bravyi_r12_memory_curve": [
+    "V39_BRAVYI_R12_MEMORY[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14013 t2_relay=64 t3_osd=259 log_err=0 (pL_cyc=0.000e+00) latency=38.361us/round",
+    "V39_BRAVYI_R12_MEMORY[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13067 t2_relay=366 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=110.181us/round",
+    "V39_BRAVYI_R12_MEMORY[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0030 streams=2048 rounds=24576 syn_viol=0 t1_16way=11606 t2_relay=872 t3_osd=1858 log_err=0 (pL_cyc=0.000e+00) latency=209.301us/round"
+  ],
+  "unified_loop_v39": [
+    "=== JTECHAI UNIFIED ITERATION LOOP [v39] (threads=2) ===",
+    "[TRACK A: BTC STRATUM V1 + R61 EARLY-EXIT] PASS | shares=17/0rej | 1T=31.31 MH/s | 2T=61.54 MH/s",
+    "[TRACK B: SHA-256 BLIND T1/T2 TELEMETRY-BEAM] PASS",
+    "V34_TELEMETRY_BEAM_T1_SIGMA1_CH [thr=2]: tests=500 (32/32 BLIND) | Beam-2=456 (91.20%) | Beam-4=481 (96.20%) | avg=0.204ms/inst",
+    "V34_TELEMETRY_BEAM_T2_SIGMA0_MAJ[thr=2]: tests=500 (32/32 BLIND) | Beam-2=458 (91.60%) | Beam-4=488 (97.60%) | avg=0.178ms/inst",
+    "[TRACK C: GROSS W=6 QEC + KERNELS] PASS | kernels=33",
+    "V29_W6_ROUGH_STREAM100[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=256 rounds=25600 syn_viol=0 t1_16way=22094 t2_relay=545 t3_osd=1681 log_err=0 (pL_cyc=0.000e+00) latency=246.578us/round",
+    "[DELTA vs v38] BTC 1T: +8.46 MH/s | BTC 2T: +13.51 MH/s",
+    "[ITERATION v39 COMPLETE] total_time=6.92s | logged -> iterations/history.jsonl"
+  ]
+}

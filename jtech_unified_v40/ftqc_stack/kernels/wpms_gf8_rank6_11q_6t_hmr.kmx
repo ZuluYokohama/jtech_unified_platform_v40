@@ -1,0 +1,73 @@
+REGISTER r0 "a"
+APPEND_TO_REGISTER q0 r0
+APPEND_TO_REGISTER q1 r0
+APPEND_TO_REGISTER q2 r0
+REGISTER r1 "b"
+APPEND_TO_REGISTER q3 r1
+APPEND_TO_REGISTER q4 r1
+APPEND_TO_REGISTER q5 r1
+CX q0 q9
+CX q3 q10
+CX q6 q7
+CX q6 q8
+CCX q9 q10 q6
+CX q6 q7
+CX q6 q8
+CX q3 q10
+CX q0 q9
+CX q1 q9
+CX q4 q10
+CX q6 q8
+CCX q9 q10 q6
+CX q6 q8
+CX q4 q10
+CX q1 q9
+CX q2 q9
+CX q5 q10
+CCX q9 q10 q6
+CX q5 q10
+CX q2 q9
+CX q0 q9
+CX q1 q9
+CX q3 q10
+CX q4 q10
+CCX q9 q10 q7
+CX q4 q10
+CX q3 q10
+CX q1 q9
+CX q0 q9
+CX q0 q9
+CX q2 q9
+CX q3 q10
+CX q5 q10
+CCX q9 q10 q8
+CX q5 q10
+CX q3 q10
+CX q2 q9
+CX q0 q9
+CX q1 q9
+CX q2 q9
+CX q4 q10
+CX q5 q10
+CX q6 q7
+CCX q9 q10 q6
+CX q6 q7
+CX q5 q10
+CX q4 q10
+CX q2 q9
+CX q1 q9
+HMR q6 b0
+CZ q0 q3 if b0
+CZ q1 q5 if b0
+CZ q2 q4 if b0
+HMR q7 b1
+CZ q0 q4 if b1
+CZ q1 q3 if b1
+CZ q1 q5 if b1
+CZ q2 q4 if b1
+CZ q2 q5 if b1
+HMR q8 b2
+CZ q0 q5 if b2
+CZ q1 q4 if b2
+CZ q2 q3 if b2
+CZ q2 q5 if b2

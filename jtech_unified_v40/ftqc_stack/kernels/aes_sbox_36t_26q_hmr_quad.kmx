@@ -1,0 +1,412 @@
+REGISTER r0 "a"
+APPEND_TO_REGISTER q0 r0
+APPEND_TO_REGISTER q1 r0
+APPEND_TO_REGISTER q2 r0
+APPEND_TO_REGISTER q3 r0
+APPEND_TO_REGISTER q4 r0
+APPEND_TO_REGISTER q5 r0
+APPEND_TO_REGISTER q6 r0
+APPEND_TO_REGISTER q7 r0
+REGISTER r1 "out"
+APPEND_TO_REGISTER q8 r1
+APPEND_TO_REGISTER q9 r1
+APPEND_TO_REGISTER q10 r1
+APPEND_TO_REGISTER q11 r1
+APPEND_TO_REGISTER q12 r1
+APPEND_TO_REGISTER q13 r1
+APPEND_TO_REGISTER q14 r1
+APPEND_TO_REGISTER q15 r1
+CX q7 q6
+CX q7 q4
+CX q7 q3
+CX q7 q2
+CX q7 q1
+CX q7 q0
+CX q6 q7
+CX q6 q5
+CX q6 q1
+CX q6 q0
+CX q5 q7
+CX q5 q4
+CX q5 q3
+CX q4 q5
+CX q4 q2
+CX q3 q6
+CX q3 q2
+CX q2 q6
+CX q2 q5
+CX q2 q1
+CX q2 q0
+CX q1 q0
+CX q6 q1
+CX q1 q6
+CX q6 q1
+CX q15 q14
+CX q15 q13
+CX q15 q12
+CX q15 q10
+CX q15 q9
+CX q14 q13
+CX q14 q12
+CX q14 q11
+CX q14 q9
+CX q14 q8
+CX q15 q14
+CX q14 q15
+CX q15 q14
+CX q13 q8
+CX q14 q13
+CX q13 q14
+CX q14 q13
+CX q12 q11
+CX q12 q10
+CX q15 q12
+CX q12 q15
+CX q15 q12
+CX q11 q15
+CX q11 q13
+CX q11 q12
+CX q11 q10
+CX q10 q15
+CX q10 q8
+CX q9 q15
+CX q9 q14
+CX q9 q13
+CX q9 q12
+CX q10 q9
+CX q9 q10
+CX q10 q9
+CX q8 q14
+CX q8 q13
+CX q8 q12
+CX q8 q10
+CX q0 q16
+CX q1 q16
+CX q1 q17
+CX q2 q17
+CX q2 q18
+CX q3 q16
+CX q3 q18
+CX q3 q19
+CX q4 q19
+CX q5 q18
+CX q6 q16
+CX q6 q17
+CX q6 q18
+CX q7 q17
+CX q7 q18
+CX q7 q19
+CX q16 q18
+CX q17 q19
+CX q16 q17
+CCX q0 q4 q16
+CX q16 q17
+CCX q1 q5 q16
+CX q0 q1
+CX q4 q5
+CCX q1 q5 q17
+CX q0 q1
+CX q4 q5
+CX q16 q18
+CX q17 q19
+CX q17 q16
+CCX q2 q6 q16
+CX q16 q17
+CCX q3 q7 q16
+CX q2 q3
+CX q6 q7
+CCX q3 q7 q17
+CX q2 q3
+CX q6 q7
+CX q16 q17
+CX q17 q16
+CX q0 q2
+CX q1 q3
+CX q4 q6
+CX q5 q7
+CX q18 q19
+CCX q2 q6 q18
+CX q18 q19
+CCX q3 q7 q18
+CX q2 q3
+CX q6 q7
+CCX q3 q7 q19
+CX q2 q3
+CX q6 q7
+CX q0 q2
+CX q1 q3
+CX q4 q6
+CX q5 q7
+CX q16 q20
+CX q17 q20
+CX q17 q21
+CX q18 q21
+CX q19 q20
+CX q20 q21
+CCX q16 q18 q20
+CX q20 q21
+CCX q17 q19 q20
+CX q16 q17
+CX q18 q19
+CCX q17 q19 q21
+CX q16 q17
+CX q18 q19
+CX q21 q20
+CX q18 q16
+CX q19 q17
+CX q22 q23
+CCX q16 q20 q22
+CX q22 q23
+CCX q17 q21 q22
+CX q16 q17
+CX q20 q21
+CCX q17 q21 q23
+CX q16 q17
+CX q20 q21
+CX q24 q25
+CCX q18 q20 q24
+CX q24 q25
+CCX q19 q21 q24
+CX q18 q19
+CX q20 q21
+CCX q19 q21 q25
+CX q18 q19
+CX q20 q21
+CX q18 q16
+CX q19 q17
+CX q4 q0
+CX q5 q1
+CX q6 q2
+CX q7 q3
+CX q8 q10
+CX q9 q11
+CX q8 q9
+CCX q0 q22 q8
+CX q8 q9
+CCX q1 q23 q8
+CX q0 q1
+CX q22 q23
+CCX q1 q23 q9
+CX q0 q1
+CX q22 q23
+CX q8 q10
+CX q9 q11
+CX q9 q8
+CCX q2 q24 q8
+CX q8 q9
+CCX q3 q25 q8
+CX q2 q3
+CX q24 q25
+CCX q3 q25 q9
+CX q2 q3
+CX q24 q25
+CX q8 q9
+CX q9 q8
+CX q0 q2
+CX q1 q3
+CX q22 q24
+CX q23 q25
+CX q10 q11
+CCX q2 q24 q10
+CX q10 q11
+CCX q3 q25 q10
+CX q2 q3
+CX q24 q25
+CCX q3 q25 q11
+CX q2 q3
+CX q24 q25
+CX q0 q2
+CX q1 q3
+CX q22 q24
+CX q23 q25
+CX q12 q14
+CX q13 q15
+CX q12 q13
+CCX q4 q22 q12
+CX q12 q13
+CCX q5 q23 q12
+CX q4 q5
+CX q22 q23
+CCX q5 q23 q13
+CX q4 q5
+CX q22 q23
+CX q12 q14
+CX q13 q15
+CX q13 q12
+CCX q6 q24 q12
+CX q12 q13
+CCX q7 q25 q12
+CX q6 q7
+CX q24 q25
+CCX q7 q25 q13
+CX q6 q7
+CX q24 q25
+CX q12 q13
+CX q13 q12
+CX q4 q6
+CX q5 q7
+CX q22 q24
+CX q23 q25
+CX q14 q15
+CCX q6 q24 q14
+CX q14 q15
+CCX q7 q25 q14
+CX q6 q7
+CX q24 q25
+CCX q7 q25 q15
+CX q6 q7
+CX q24 q25
+CX q4 q6
+CX q5 q7
+CX q22 q24
+CX q23 q25
+CX q4 q0
+CX q5 q1
+CX q6 q2
+CX q7 q3
+HMR q22 b0
+CZ q16 q20 if b0
+CZ q17 q21 if b0
+CZ q18 q20 if b0
+CZ q19 q21 if b0
+HMR q23 b1
+CZ q16 q21 if b1
+CZ q17 q20 if b1
+CZ q17 q21 if b1
+CZ q18 q21 if b1
+CZ q19 q20 if b1
+CZ q19 q21 if b1
+HMR q24 b2
+CZ q18 q20 if b2
+CZ q19 q21 if b2
+HMR q25 b3
+CZ q18 q21 if b3
+CZ q19 q20 if b3
+CZ q19 q21 if b3
+CX q21 q20
+HMR q20 b4
+Z q16 if b4
+Z q17 if b4
+Z q19 if b4
+CZ q16 q18 if b4
+CZ q17 q19 if b4
+HMR q21 b5
+Z q17 if b5
+Z q18 if b5
+CZ q16 q19 if b5
+CZ q17 q18 if b5
+CZ q17 q19 if b5
+HMR q16 b6
+Z q0 if b6
+Z q1 if b6
+Z q3 if b6
+Z q6 if b6
+CZ q0 q4 if b6
+CZ q1 q5 if b6
+CZ q2 q7 if b6
+CZ q3 q6 if b6
+CZ q3 q7 if b6
+HMR q17 b7
+Z q1 if b7
+Z q2 if b7
+Z q6 if b7
+Z q7 if b7
+CZ q0 q5 if b7
+CZ q1 q4 if b7
+CZ q1 q5 if b7
+CZ q2 q6 if b7
+CZ q2 q7 if b7
+CZ q3 q6 if b7
+HMR q18 b8
+Z q2 if b8
+Z q3 if b8
+Z q5 if b8
+Z q6 if b8
+Z q7 if b8
+CZ q0 q6 if b8
+CZ q1 q7 if b8
+CZ q2 q4 if b8
+CZ q2 q6 if b8
+CZ q3 q5 if b8
+CZ q3 q7 if b8
+HMR q19 b9
+Z q3 if b9
+Z q4 if b9
+Z q7 if b9
+CZ q0 q7 if b9
+CZ q1 q6 if b9
+CZ q1 q7 if b9
+CZ q2 q5 if b9
+CZ q2 q7 if b9
+CZ q3 q4 if b9
+CZ q3 q5 if b9
+CZ q3 q6 if b9
+CZ q3 q7 if b9
+CX q6 q1
+CX q1 q6
+CX q6 q1
+CX q1 q0
+CX q2 q0
+CX q2 q1
+CX q2 q5
+CX q2 q6
+CX q3 q2
+CX q3 q6
+CX q4 q2
+CX q4 q5
+CX q5 q3
+CX q5 q4
+CX q5 q7
+CX q6 q0
+CX q6 q1
+CX q6 q5
+CX q6 q7
+CX q7 q0
+CX q7 q1
+CX q7 q2
+CX q7 q3
+CX q7 q4
+CX q7 q6
+CX q8 q10
+CX q8 q12
+CX q8 q13
+CX q8 q14
+CX q10 q9
+CX q9 q10
+CX q10 q9
+CX q9 q12
+CX q9 q13
+CX q9 q14
+CX q9 q15
+CX q10 q8
+CX q10 q15
+CX q11 q10
+CX q11 q12
+CX q11 q13
+CX q11 q15
+CX q15 q12
+CX q12 q15
+CX q15 q12
+CX q12 q10
+CX q12 q11
+CX q14 q13
+CX q13 q14
+CX q14 q13
+CX q13 q8
+CX q15 q14
+CX q14 q15
+CX q15 q14
+CX q14 q8
+CX q14 q9
+CX q14 q11
+CX q14 q12
+CX q14 q13
+CX q15 q9
+CX q15 q10
+CX q15 q12
+CX q15 q13
+CX q15 q14
+X q8
+X q9
+X q13
+X q14

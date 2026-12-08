@@ -1,0 +1,35 @@
+{
+  "version": "v40",
+  "two_sided_256bit_bubble": [
+    "=== V40 TRUE 2-SIDED CLOSED 256-BIT LOCAL-COLLISION BUBBLE (S_16 -> CLOSED S_25 -> FREE R26..28) ===",
+    "R=17 [INJECT] | dA_HW= 1.000/32 | dE_HW= 1.000/32 | FULL_256B_HW=  2.000/256 (z=-2851.05)",
+    "R=18 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 5.993/32 | FULL_256B_HW=  7.993/256 (z=-2715.45)",
+    "R=19 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.501/32 | FULL_256B_HW=  8.494/256 (z=-2704.11)",
+    "R=20 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.498/32 | FULL_256B_HW=  8.992/256 (z=-2692.84)",
+    "R=21 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 1.000/32 | FULL_256B_HW=  7.992/256 (z=-2715.47)",
+    "R=22 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.000/32 | FULL_256B_HW=  1.999/256 (z=-2851.08)",
+    "R=23 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.000/32 | FULL_256B_HW=  1.498/256 (z=-2862.42)",
+    "R=24 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.000/32 | FULL_256B_HW=  1.000/256 (z=-2873.68)",
+    "R=25 [2S-CLS] | dA_HW= 0.000/32 | dE_HW= 0.000/32 | FULL_256B_HW=  0.000/256 (z=-2896.31)",
+    "R=26 [FREE  ] | dA_HW=15.290/32 | dE_HW=15.306/32 | FULL_256B_HW= 30.596/256 (z=-2204.00)",
+    "R=27 [FREE  ] | dA_HW=16.017/32 | dE_HW=16.011/32 | FULL_256B_HW= 62.623/256 (z=-1479.31)",
+    "R=28 [FREE  ] | dA_HW=16.006/32 | dE_HW=15.989/32 | FULL_256B_HW= 94.618/256 (z= -755.34)",
+    "EXACT_256BIT_STATE_COLLISIONS_AT_R25: 32768 / 32768 (100.00%)"
+  ],
+  "active_cluster_r12_qec": [
+    "V40_ACTIVE_CLUSTER_R12[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14010 t2_relay=68 t3_osd=258 log_err=0 (pL_cyc=0.000e+00) latency=51.225us/round",
+    "V40_ACTIVE_CLUSTER_R12[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13058 t2_relay=375 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=154.698us/round",
+    "V40_ACTIVE_CLUSTER_R12[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0030 streams=2048 rounds=24576 syn_viol=0 t1_16way=11580 t2_relay=899 t3_osd=1857 log_err=0 (pL_cyc=0.000e+00) latency=312.119us/round"
+  ],
+  "unified_loop_v40": [
+    "=== JTECHAI UNIFIED ITERATION LOOP [v40] (threads=2) ===",
+    "[TRACK A: BTC STRATUM V1 + R61 EARLY-EXIT] PASS | shares=17/0rej | 1T=30.75 MH/s | 2T=61.9 MH/s",
+    "[TRACK B: SHA-256 BLIND T1/T2 TELEMETRY-BEAM] PASS",
+    "V34_TELEMETRY_BEAM_T1_SIGMA1_CH [thr=2]: tests=500 (32/32 BLIND) | Beam-2=456 (91.20%) | Beam-4=481 (96.20%) | avg=0.207ms/inst",
+    "V34_TELEMETRY_BEAM_T2_SIGMA0_MAJ[thr=2]: tests=500 (32/32 BLIND) | Beam-2=458 (91.60%) | Beam-4=488 (97.60%) | avg=0.178ms/inst",
+    "[TRACK C: GROSS W=6 QEC + KERNELS] PASS | kernels=33",
+    "V29_W6_ROUGH_STREAM100[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=256 rounds=25600 syn_viol=0 t1_16way=22094 t2_relay=545 t3_osd=1681 log_err=0 (pL_cyc=0.000e+00) latency=215.855us/round",
+    "[DELTA vs v39] BTC 1T: -0.56 MH/s | BTC 2T: +0.36 MH/s",
+    "[ITERATION v40 COMPLETE] total_time=6.13s | logged -> iterations/history.jsonl"
+  ]
+}

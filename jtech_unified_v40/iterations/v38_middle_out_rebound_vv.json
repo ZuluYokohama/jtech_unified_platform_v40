@@ -1,0 +1,26 @@
+{
+  "version": "v38",
+  "v38_middle_out_output": [
+    "=== V38 MIDDLE-OUT MULTI-ROUND BLIND NONLINEAR SHA-256 CHAINS ===",
+    "V38_MIDDLE_OUT_2ROUND_128BIT_BLIND[thr=2]: solved=256/300 (85.33% exact 128/128-bit FIPS 180-4!) avg=0.721ms",
+    "V38_MIDDLE_OUT_3ROUND_192BIT_BLIND[thr=2]: solved=245/300 (81.67% exact 192/192-bit FIPS 180-4!) avg=0.959ms",
+    "=== V38 TRUE MIDDLE-OUT REBOUND PROBE (Anchor S_16, Zero-Carry dW[16]=0x80000000 -> R=17..22) ===",
+    "R=17 (+1 from S_16) | dA_HW= 1.000/32 (z=-960.00) | dE_HW= 1.000/32 (z=-960.00) | MSB_match=  0.00%",
+    "R=18 (+2 from S_16) | dA_HW=10.581/32 (z=-346.80) | dE_HW= 6.363/32 (z=-616.75) | MSB_match= 49.83%",
+    "R=19 (+3 from S_16) | dA_HW=15.861/32 (z=  -8.88) | dE_HW=13.628/32 (z=-151.79) | MSB_match= 50.17%",
+    "R=20 (+4 from S_16) | dA_HW=15.970/32 (z=  -1.91) | dE_HW=15.980/32 (z=  -1.31) | MSB_match= 49.86%",
+    "R=21 (+5 from S_16) | dA_HW=15.979/32 (z=  -1.32) | dE_HW=15.994/32 (z=  -0.41) | MSB_match= 49.88%",
+    "R=22 (+6 from S_16) | dA_HW=16.013/32 (z=  +0.83) | dE_HW=16.000/32 (z=  +0.00) | MSB_match= 50.17%"
+  ],
+  "unified_loop_output": [
+    "=== JTECHAI UNIFIED ITERATION LOOP [v38] (threads=2) ===",
+    "[TRACK A: BTC STRATUM V1 + R61 EARLY-EXIT] PASS | shares=17/0rej | 1T=22.85 MH/s | 2T=48.03 MH/s",
+    "[TRACK B: SHA-256 BLIND T1/T2 TELEMETRY-BEAM] PASS",
+    "V34_TELEMETRY_BEAM_T1_SIGMA1_CH [thr=2]: tests=500 (32/32 BLIND) | Beam-2=456 (91.20%) | Beam-4=481 (96.20%) | avg=0.278ms/inst",
+    "V34_TELEMETRY_BEAM_T2_SIGMA0_MAJ[thr=2]: tests=500 (32/32 BLIND) | Beam-2=458 (91.60%) | Beam-4=488 (97.60%) | avg=0.241ms/inst",
+    "[TRACK C: GROSS W=6 QEC + KERNELS] PASS | kernels=33",
+    "V29_W6_ROUGH_STREAM100[thr=2 hal=x86_64_avx512f_fma isa=0xff]: p=0.0020 streams=256 rounds=25600 syn_viol=0 t1_16way=22094 t2_relay=545 t3_osd=1681 log_err=0 (pL_cyc=0.000e+00) latency=172.243us/round",
+    "[DELTA vs v37] BTC 1T: -1.54 MH/s | BTC 2T: -0.26 MH/s",
+    "[ITERATION v38 COMPLETE] total_time=5.15s | logged -> iterations/history.jsonl"
+  ]
+}
