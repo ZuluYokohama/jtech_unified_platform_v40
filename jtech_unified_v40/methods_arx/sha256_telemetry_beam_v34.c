@@ -128,6 +128,7 @@ typedef struct {
 } BeaconResult;
 
 static void run_telemetry_beacon_pass(
+    const LinearClockSolver *LCS,
     uint32_t z_obs,
     uint32_t u_obs,
     uint32_t v_obs,
@@ -153,8 +154,7 @@ static void run_telemetry_beacon_pass(
     const v16f v_zero  = v16f_zero();
     const v16f v_half  = v16f_set1(0.5f);
     const int ROT[3] = { is_t2 ? 2 : 6, is_t2 ? 13 : 11, is_t2 ? 22 : 25 };
-    LinearClockSolver LCS;
-    build_linear_clock_solver(u_obs, v_obs, is_t2, &LCS);
+
 
     res->solved = 0;
     res->min_drift = 32;
@@ -265,7 +265,7 @@ static void run_telemetry_beacon_pass(
             /* Tier-3 Exact 32x32 GF(2) Linear-Clock Snap on every lane's carry vector! */
             for (int l = 0; l < 16; ++l) {
                 uint32_t xs = 0;
-                if (gf2_snap_from_carry(&LCS, z_obs, u_obs, v_obs, is_t2, c_hat[l], &xs)) {
+                if (gf2_snap_from_carry(LCS, z_obs, u_obs, v_obs, is_t2, c_hat[l], &xs)) {
                     res->solved = 1; res->x_best = xs; res->min_drift = 0; res->lsb_match_bits = 32; res->score = -1000.0f;
                     return;
                 }
@@ -333,9 +333,11 @@ static int solve_blind_telemetry_beam(
     uint64_t *rng,
     uint32_t *x_out
 ) {
+    LinearClockSolver LCS;
+    build_linear_clock_solver(u_obs, v_obs, is_t2, &LCS);
     BeamNode beam[8], next_beam[16];
     BeaconResult r0;
-    run_telemetry_beacon_pass(z_obs, u_obs, v_obs, is_t2, 0, 0, 16, rng, &r0);
+    run_telemetry_beacon_pass(&LCS, z_obs, u_obs, v_obs, is_t2, 0, 0, 16, rng, &r0);
     if (r0.solved) { *x_out = r0.x_best; return 1; }
 
     beam[0].pmask = 0;
@@ -362,7 +364,7 @@ static int solve_blind_telemetry_beam(
                 uint32_t nm = beam[b].pmask | (1U << pick);
                 uint32_t nv = beam[b].pvals | (bit_val ? (1U << pick) : 0U);
                 BeaconResult br;
-                run_telemetry_beacon_pass(z_obs, u_obs, v_obs, is_t2, nm, nv, 14, rng, &br);
+                run_telemetry_beacon_pass(&LCS, z_obs, u_obs, v_obs, is_t2, nm, nv, 14, rng, &br);
                 if (br.solved) { *x_out = br.x_best; return 1; }
                 next_beam[n_next].pmask = nm;
                 next_beam[n_next].pvals = nv;
