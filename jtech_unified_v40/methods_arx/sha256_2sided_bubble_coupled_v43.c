@@ -1,11 +1,12 @@
 /*
  * sha256_2sided_bubble_coupled_v43.c
- * Phase 3 Coupled SHA-256 Two-Sided Bubble & Semi-Free-Start Solver:
+ * Phase 3 Coupled SHA-256 Two-Sided Bubble & Backward State Match Solver:
  *   Mode A: Coupled fixed-IV differential analysis vs v40 uncoupled W[17..24] assumption
  *           + local-collision sparse dW[0..15] carry-aligned search across W[16..24].
- *   Mode B: Exact backward-solved FIPS 180-4 Semi-Free-Start (SFS) collisions across R=25 and R=32
- *           under full genuine coupled message schedule W[0..R-1] and W'[0..R-1], explicitly
- *           reporting S_0 ^ S'_0 IV deltas and writing verified JSON candidates to
+ *   Mode B: Backward-inverted internal round-state matches (`coupled_bwd_state_match`) across
+ *           R=25 and R=32 under full genuine coupled message schedules W[0..R-1] and W'[0..R-1]
+ *           (S_R == S'_R with distinct chaining values S_0 != S'_0; NOT semi-free-start collisions),
+ *           reporting S_0 ^ S'_0 IV deltas and Davies-Meyer feed-forward outputs to
  *           build/v43_sfs_candidates.json.
  */
 #define _CRT_SECURE_NO_WARNINGS
@@ -134,9 +135,9 @@ typedef struct {
     uint32_t m_b[16];
     uint32_t s_out_a[8];
     uint32_t s_out_b[8];
-} SfsCandidate;
+} ArxPairCandidate;
 
-static void search_coupled_fixed_iv_mode_a(int n_threads, SfsCandidate *best_mode_a, int *uncoupled_dw_bits) {
+static void search_coupled_fixed_iv_mode_a(int n_threads, ArxPairCandidate *best_mode_a, int *uncoupled_dw_bits) {
     /*
      * Fixed-IV discrepancy test:
      * Under v40 uncoupled rules, dW[17] = 0x80000000u could be toggled with dW[0..15] == 0.
@@ -156,7 +157,7 @@ static void search_coupled_fixed_iv_mode_a(int n_threads, SfsCandidate *best_mod
         tid = omp_get_thread_num();
 #endif
         uint64_t rng = 0x43a1f00d91827365ULL ^ ((uint64_t)tid * 0x9e3779b97f4a7c15ULL);
-        SfsCandidate local;
+        ArxPairCandidate local;
         local.score = 1 << 28;
         local.rounds = 25;
 
@@ -217,16 +218,16 @@ static void search_coupled_fixed_iv_mode_a(int n_threads, SfsCandidate *best_mod
     }
 }
 
-static void search_sfs_exact_mode_b(int rounds, int n_threads, SfsCandidate *best) {
+static void search_coupled_bwd_state_match_mode_b(int rounds, int n_threads, ArxPairCandidate *best) {
     /*
-     * Mode B: Exact backward-solved FIPS 180-4 Semi-Free-Start collision at R=rounds (25 or 32).
-     * For every trial:
-     *   1. Pick coupled M, M' differing sparsely in late words M[14..15] (local collision seed) or M[0..15]
-     *      such that W[16..R-1], W'[16..R-1] follow genuine FIPS 180-4 recurrence.
-     *   2. Fix S_R == S'_R = target_end (guaranteeing dS_R == 0 bitwise exact!).
+     * Mode B: Backward-inverted internal round-state match (`coupled_bwd_state_match`) at
+     * R=rounds (25 or 32) — distinct chaining IVs S_0 != S'_0 (NOT a semi-free-start collision):
+     *   1. Pick coupled M != M' differing sparsely in M[0..15] such that W[16..R-1], W'[16..R-1]
+     *      follow the genuine FIPS 180-4 recurrence.
+     *   2. Fix S_R == S'_R = s_end (guaranteeing dS_R == 0 bitwise exact).
      *   3. Invert rounds (R-1 -> 16) to observe middle delta S_16 ^ S'_16, then (15 -> 0) to
-     *      compute exact chaining IVs (S_0, S'_0) and explicit dIV = S_0 ^ S'_0.
-     *   4. Rank by (hw_iv_delta + hw_dw16 + hw_dw_sched) so minimal IV-delta collisions surface.
+     *      compute distinct chaining IVs (S_0, S'_0) and explicit dIV = S_0 ^ S'_0.
+     *   4. Rank by (2*hw_iv_delta + hw_dw16 + hw_dw_sched).
      */
     best->rounds = rounds;
     best->score = 1 << 28;
@@ -240,7 +241,7 @@ static void search_sfs_exact_mode_b(int rounds, int n_threads, SfsCandidate *bes
 #endif
         uint64_t rng = (0x517cc1b727220a95ULL + (uint64_t)rounds * 0x123456789abcdef1ULL)
                      ^ ((uint64_t)tid * 0x9e3779b97f4a7c15ULL);
-        SfsCandidate local;
+        ArxPairCandidate local;
         local.rounds = rounds;
         local.score = 1 << 28;
 
@@ -261,6 +262,10 @@ static void search_sfs_exact_mode_b(int rounds, int n_threads, SfsCandidate *bes
                 int idx1 = (idx0 + 1) & 15;
                 mb[idx1] ^= sig0(ma[idx0]) ^ sig0(mb[idx0]);
             }
+
+            int hw_dw16_pre = 0;
+            for (int i = 0; i < 16; ++i) hw_dw16_pre += jtech_popcnt32(ma[i] ^ mb[i]);
+            if (hw_dw16_pre == 0) continue;
 
             sha256_expand_w(ma, wa, rounds);
             sha256_expand_w(mb, wb, rounds);
@@ -322,9 +327,22 @@ static void print_hex_arr(FILE *fp, const uint32_t *arr, int n) {
     fprintf(fp, "]");
 }
 
-static void write_candidate_json(FILE *fp, const char *mode_name, const char *source, const SfsCandidate *c) {
+static void compute_dm_out(const ArxPairCandidate *c, uint32_t dm_a[8], uint32_t dm_b[8], int *hw_dm_out) {
+    for (int i = 0; i < 8; ++i) {
+        dm_a[i] = c->s0_a[i] + c->s_out_a[i];
+        dm_b[i] = c->s0_b[i] + c->s_out_b[i];
+    }
+    *hw_dm_out = state_hw_diff(dm_a, dm_b);
+}
+
+static void write_candidate_json(FILE *fp, const char *mode_name, const char *classification, const char *source, const ArxPairCandidate *c) {
+    uint32_t dm_a[8], dm_b[8];
+    int hw_dm_out = 0;
+    compute_dm_out(c, dm_a, dm_b, &hw_dm_out);
+    int is_true_sfs = (c->hw_iv_delta == 0 && hw_dm_out == 0);
     fprintf(fp, "    {\n");
     fprintf(fp, "      \"mode\": \"%s\",\n", mode_name);
+    fprintf(fp, "      \"classification\": \"%s\",\n", classification);
     fprintf(fp, "      \"source\": \"%s\",\n", source);
     fprintf(fp, "      \"rounds\": %d,\n", c->rounds);
     fprintf(fp, "      \"hw_iv_delta\": %d,\n", c->hw_iv_delta);
@@ -332,13 +350,17 @@ static void write_candidate_json(FILE *fp, const char *mode_name, const char *so
     fprintf(fp, "      \"hw_dw_sched\": %d,\n", c->hw_dw_sched);
     fprintf(fp, "      \"hw_ds16\": %d,\n", c->hw_ds16);
     fprintf(fp, "      \"hw_ds_out\": %d,\n", c->hw_ds_out);
+    fprintf(fp, "      \"hw_dm_out\": %d,\n", hw_dm_out);
+    fprintf(fp, "      \"is_true_sfs\": %s,\n", is_true_sfs ? "true" : "false");
     fprintf(fp, "      \"s0_a\": "); print_hex_arr(fp, c->s0_a, 8); fprintf(fp, ",\n");
     fprintf(fp, "      \"s0_b\": "); print_hex_arr(fp, c->s0_b, 8); fprintf(fp, ",\n");
     fprintf(fp, "      \"iv_delta\": "); print_hex_arr(fp, c->iv_delta, 8); fprintf(fp, ",\n");
     fprintf(fp, "      \"m_a\": "); print_hex_arr(fp, c->m_a, 16); fprintf(fp, ",\n");
     fprintf(fp, "      \"m_b\": "); print_hex_arr(fp, c->m_b, 16); fprintf(fp, ",\n");
     fprintf(fp, "      \"s_out_a\": "); print_hex_arr(fp, c->s_out_a, 8); fprintf(fp, ",\n");
-    fprintf(fp, "      \"s_out_b\": "); print_hex_arr(fp, c->s_out_b, 8); fprintf(fp, "\n");
+    fprintf(fp, "      \"s_out_b\": "); print_hex_arr(fp, c->s_out_b, 8); fprintf(fp, ",\n");
+    fprintf(fp, "      \"dm_out_a\": "); print_hex_arr(fp, dm_a, 8); fprintf(fp, ",\n");
+    fprintf(fp, "      \"dm_out_b\": "); print_hex_arr(fp, dm_b, 8); fprintf(fp, "\n");
     fprintf(fp, "    }");
 }
 
@@ -349,24 +371,31 @@ int main(int argc, char **argv) {
     uint32_t isa = hadukenn_detect_isa_caps();
     double t0 = jtech_now_sec();
 
-    SfsCandidate mode_a, mode_b_r25, mode_b_r32;
+    ArxPairCandidate mode_a, mode_b_r25, mode_b_r32;
     int uncoupled_dw = 0;
     search_coupled_fixed_iv_mode_a(n_threads, &mode_a, &uncoupled_dw);
-    search_sfs_exact_mode_b(25, n_threads, &mode_b_r25);
-    search_sfs_exact_mode_b(32, n_threads, &mode_b_r32);
+    search_coupled_bwd_state_match_mode_b(25, n_threads, &mode_b_r25);
+    search_coupled_bwd_state_match_mode_b(32, n_threads, &mode_b_r32);
 
     double elapsed = jtech_now_sec() - t0;
 
-    printf("=== V43 COUPLED SHA-256 2-SIDED BUBBLE & SEMI-FREE-START [thr=%d hal=%s isa=0x%x] ===\n",
+    uint32_t dm25_a[8], dm25_b[8], dm32_a[8], dm32_b[8];
+    int hw_dm_r25 = 0, hw_dm_r32 = 0;
+    compute_dm_out(&mode_b_r25, dm25_a, dm25_b, &hw_dm_r25);
+    compute_dm_out(&mode_b_r32, dm32_a, dm32_b, &hw_dm_r32);
+    int is_sfs_r25 = (mode_b_r25.hw_iv_delta == 0 && hw_dm_r25 == 0);
+    int is_sfs_r32 = (mode_b_r32.hw_iv_delta == 0 && hw_dm_r32 == 0);
+
+    printf("=== V43 COUPLED SHA-256 2-SIDED BUBBLE & BWD STATE MATCH [thr=%d hal=%s isa=0x%x] ===\n",
            n_threads, hadukenn_active_simd_backend(), isa);
     printf("V43_MODE_A_COUPLED_FIXED_IV: uncoupled_dw17_in_fixed_m=INVALID(%db_discrepancy) | best_coupled(dIV=0,hw_dW16=%d,hw_dW16..24=%d,hw_dS16=%d,hw_dS25=%d)\n",
            uncoupled_dw, mode_a.hw_dw16, mode_a.hw_dw_sched, mode_a.hw_ds16, mode_a.hw_ds_out);
-    printf("V43_MODE_B_SFS_EXACT_R25: dS25_bits=%d | hw(dIV)=%d | hw(dW0..15)=%d | hw(dW16..24)=%d | dIV=%08x %08x %08x %08x %08x %08x %08x %08x\n",
-           mode_b_r25.hw_ds_out, mode_b_r25.hw_iv_delta, mode_b_r25.hw_dw16, mode_b_r25.hw_dw_sched,
+    printf("V43_MODE_B_COUPLED_BWD_STATE_MATCH_R25: dS25_bits=%d | hw(dIV)=%d | hw(dDM)=%d | is_true_sfs=%d | hw(dW0..15)=%d | hw(dW16..24)=%d | dIV=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+           mode_b_r25.hw_ds_out, mode_b_r25.hw_iv_delta, hw_dm_r25, is_sfs_r25, mode_b_r25.hw_dw16, mode_b_r25.hw_dw_sched,
            mode_b_r25.iv_delta[0], mode_b_r25.iv_delta[1], mode_b_r25.iv_delta[2], mode_b_r25.iv_delta[3],
            mode_b_r25.iv_delta[4], mode_b_r25.iv_delta[5], mode_b_r25.iv_delta[6], mode_b_r25.iv_delta[7]);
-    printf("V43_MODE_B_SFS_EXACT_R32: dS32_bits=%d | hw(dIV)=%d | hw(dW0..15)=%d | hw(dW16..31)=%d | dIV=%08x %08x %08x %08x %08x %08x %08x %08x\n",
-           mode_b_r32.hw_ds_out, mode_b_r32.hw_iv_delta, mode_b_r32.hw_dw16, mode_b_r32.hw_dw_sched,
+    printf("V43_MODE_B_COUPLED_BWD_STATE_MATCH_R32: dS32_bits=%d | hw(dIV)=%d | hw(dDM)=%d | is_true_sfs=%d | hw(dW0..15)=%d | hw(dW16..31)=%d | dIV=%08x %08x %08x %08x %08x %08x %08x %08x\n",
+           mode_b_r32.hw_ds_out, mode_b_r32.hw_iv_delta, hw_dm_r32, is_sfs_r32, mode_b_r32.hw_dw16, mode_b_r32.hw_dw_sched,
            mode_b_r32.iv_delta[0], mode_b_r32.iv_delta[1], mode_b_r32.iv_delta[2], mode_b_r32.iv_delta[3],
            mode_b_r32.iv_delta[4], mode_b_r32.iv_delta[5], mode_b_r32.iv_delta[6], mode_b_r32.iv_delta[7]);
     printf("V43_TIME_SEC=%.3f\n", elapsed);
@@ -378,16 +407,16 @@ int main(int argc, char **argv) {
         return 1;
     }
     fprintf(fp, "{\n  \"version\": \"v43\",\n  \"candidates\": [\n");
-    write_candidate_json(fp, "mode_a_coupled_fixed_iv", "oryon_cpu", &mode_a);
+    write_candidate_json(fp, "mode_a_coupled_fixed_iv", "coupled_fixed_iv_diff", "oryon_cpu", &mode_a);
     fprintf(fp, ",\n");
-    write_candidate_json(fp, "mode_b_sfs_exact_r25", "oryon_cpu", &mode_b_r25);
+    write_candidate_json(fp, "mode_b_coupled_bwd_state_match_r25", "coupled_bwd_state_match", "oryon_cpu", &mode_b_r25);
     fprintf(fp, ",\n");
-    write_candidate_json(fp, "mode_b_sfs_exact_r32", "oryon_cpu", &mode_b_r32);
+    write_candidate_json(fp, "mode_b_coupled_bwd_state_match_r32", "coupled_bwd_state_match", "oryon_cpu", &mode_b_r32);
     fprintf(fp, "\n  ]\n}\n");
     fclose(fp);
 
     if (mode_b_r25.hw_ds_out != 0 || mode_b_r32.hw_ds_out != 0) {
-        fprintf(stderr, "FATAL: SFS forward verification failed (dS_out != 0)\n");
+        fprintf(stderr, "FATAL: Mode B backward state match forward verification failed (dS_out != 0)\n");
         return 2;
     }
     return 0;

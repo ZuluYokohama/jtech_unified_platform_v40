@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Pure-Python FIPS 180-4 forward verification harness for v43 SFS & coupled ARX candidates.
+Pure-Python FIPS 180-4 forward verification harness for v43 coupled ARX candidates.
 Recomputes the genuine SHA-256 message schedule W[0..R-1] purely from W[0..15] (never
-allowing uncoupled W[16..R-1] overrides) and verifies S_0 ^ S'_0, middle S_16, and S_R.
+allowing uncoupled W[16..R-1] overrides), enforces distinct blocks (m_a != m_b), computes
+explicit IV Hamming delta (hw_dIV) and Davies-Meyer feed-forward delta (hw_dm_out), and
+fails hard if any entry claims "sfs" when is_true_sfs (hw_dIV == 0 and hw_dm_out == 0) is False.
 """
 from __future__ import annotations
 
@@ -83,49 +85,88 @@ def main() -> int:
     candidates = data.get("candidates", [])
     assert candidates, f"No candidates found in {cand_path}"
 
-    sfs_verified = 0
+    bwd_match_verified = 0
+    true_sfs_verified = 0
     for c in candidates:
         mode = c["mode"]
         src = c["source"]
         rounds = int(c["rounds"])
-        s0_a = parse_u32_list(c["s0_a"])
-        s0_b = parse_u32_list(c["s0_b"])
+        iv_a = parse_u32_list(c["s0_a"])
+        iv_b = parse_u32_list(c["s0_b"])
         iv_delta = parse_u32_list(c["iv_delta"])
         m_a = parse_u32_list(c["m_a"])
         m_b = parse_u32_list(c["m_b"])
         exp_a = parse_u32_list(c["s_out_a"])
         exp_b = parse_u32_list(c["s_out_b"])
 
-        assert [(a ^ b) & MASK32 for a, b in zip(s0_a, s0_b)] == iv_delta, f"{mode}: iv_delta mismatch"
-        assert hw_diff(s0_a, s0_b) == int(c["hw_iv_delta"]), f"{mode}: hw_iv_delta mismatch"
+        hw_dw16 = hw_diff(m_a, m_b)
+        assert hw_dw16 >= 1, f"{mode}: requires distinct 16-word blocks (hw_diff(m_a, m_b) >= 1)"
+        assert hw_dw16 == int(c["hw_dw16"]), f"{mode}: hw_dw16 mismatch ({hw_dw16} != {c['hw_dw16']})"
+
+        hw_dIV = hw_diff(iv_a, iv_b)
+        assert [(a ^ b) & MASK32 for a, b in zip(iv_a, iv_b)] == iv_delta, f"{mode}: iv_delta mismatch"
+        assert hw_dIV == int(c["hw_iv_delta"]), f"{mode}: hw_iv_delta mismatch ({hw_dIV})"
 
         wa = expand_schedule(m_a, rounds)
         wb = expand_schedule(m_b, rounds)
         sched_hw = hw_diff(wa[16:rounds], wb[16:rounds])
         assert sched_hw == int(c["hw_dw_sched"]), f"{mode}: coupled schedule hw mismatch ({sched_hw})"
 
-        s16_a, out_a = compress_rounds(s0_a, wa, rounds)
-        s16_b, out_b = compress_rounds(s0_b, wb, rounds)
+        s16_a, out_a = compress_rounds(iv_a, wa, rounds)
+        s16_b, out_b = compress_rounds(iv_b, wb, rounds)
         assert out_a == exp_a and out_b == exp_b, f"{mode}: forward round state mismatch"
 
         hw_out = hw_diff(out_a, out_b)
         assert hw_out == int(c["hw_ds_out"]), f"{mode}: hw_ds_out mismatch ({hw_out})"
 
-        if "sfs" in mode:
-            assert hw_out == 0, f"{mode}: SFS collision failed forward check (hw_out={hw_out})"
-            sfs_verified += 1
+        dm_a = [(iv + se) & MASK32 for iv, se in zip(iv_a, out_a)]
+        dm_b = [(iv + se) & MASK32 for iv, se in zip(iv_b, out_b)]
+        hw_dm_out = hw_diff(dm_a, dm_b)
+        is_true_sfs = (hw_dIV == 0 and hw_dm_out == 0)
+
+        classification = str(c.get("classification", ""))
+        claims_sfs = (
+            "sfs" in mode.lower()
+            or "semi_free_start" in mode.lower()
+            or "semi-free-start" in mode.lower()
+            or "sfs" in classification.lower()
+            or bool(c.get("is_true_sfs", False))
+        )
+        assert not (claims_sfs and not is_true_sfs), (
+            f"{mode}: FALSE SFS CLAIM (hw_dIV={hw_dIV}, hw_dm_out={hw_dm_out}, is_true_sfs={is_true_sfs})"
+        )
+
+        if "dm_out_a" in c:
+            assert parse_u32_list(c["dm_out_a"]) == dm_a, f"{mode}: dm_out_a mismatch"
+        if "dm_out_b" in c:
+            assert parse_u32_list(c["dm_out_b"]) == dm_b, f"{mode}: dm_out_b mismatch"
+        if "hw_dm_out" in c:
+            assert int(c["hw_dm_out"]) == hw_dm_out, f"{mode}: hw_dm_out mismatch ({hw_dm_out})"
+        if "is_true_sfs" in c:
+            assert bool(c["is_true_sfs"]) is is_true_sfs, f"{mode}: is_true_sfs mismatch ({is_true_sfs})"
+
+        if "coupled_bwd_state_match" in mode or "bwd_inv_state_collision" in mode:
+            assert hw_out == 0, f"{mode}: backward state match failed forward check (hw_out={hw_out})"
+            bwd_match_verified += 1
+        elif claims_sfs:
+            true_sfs_verified += 1
         else:
-            assert s0_a == IV8 and s0_b == IV8, f"{mode}: Mode A must use fixed FIPS 180-4 IV"
-            assert hw_diff(m_a, m_b) >= 1, f"{mode}: Mode A requires M != M' (non-trivial differential)"
+            assert iv_a == IV8 and iv_b == IV8 and hw_dIV == 0, f"{mode}: Mode A must use fixed FIPS 180-4 IV"
 
         print(
             f"[PASS] {mode} ({src}, R={rounds}): "
-            f"hw(dIV)={c['hw_iv_delta']} hw(dW0..15)={c['hw_dw16']} "
-            f"hw(dW16..{rounds-1})={sched_hw} hw(dS16)={hw_diff(s16_a, s16_b)} hw(dS{rounds})={hw_out}"
+            f"hw_dIV={hw_dIV} hw(dW0..15)={hw_dw16} "
+            f"hw(dW16..{rounds-1})={sched_hw} hw(dS16)={hw_diff(s16_a, s16_b)} "
+            f"hw(dS{rounds})={hw_out} hw_dm_out={hw_dm_out} is_true_sfs={is_true_sfs}"
         )
 
-    assert sfs_verified >= 4, f"Expected >= 4 verified SFS collisions (CPU + GPU for R25 & R32), got {sfs_verified}"
-    print(f"[ALL PASS] Verified {len(candidates)} coupled FIPS 180-4 candidates ({sfs_verified} exact SFS collisions).")
+    assert bwd_match_verified >= 4, (
+        f"Expected >= 4 verified coupled_bwd_state_match entries (CPU + GPU for R25 & R32), got {bwd_match_verified}"
+    )
+    print(
+        f"[ALL PASS] Verified {len(candidates)} coupled FIPS 180-4 candidates "
+        f"(true_sfs={true_sfs_verified}, coupled_bwd_state_match={bwd_match_verified})."
+    )
     return 0
 
 

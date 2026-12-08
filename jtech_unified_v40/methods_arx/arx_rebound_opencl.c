@@ -1,6 +1,7 @@
 /*
  * arx_rebound_opencl.c
- * Phase 3 Adreno X1-45 OpenCL 3.0 zero-copy batched Semi-Free-Start rebound scanner.
+ * Phase 3 Adreno X1-45 OpenCL 3.0 zero-copy batched backward-inverted internal state-match
+ * scanner (`coupled_bwd_state_match`: S_R == S'_R with distinct IVs S_0 != S'_0; NOT SFS).
  * Loads OpenCL.dll dynamically, picks Platform 0 (QUALCOMM Snapdragon(TM)), scans
  * coupled FIPS 180-4 message schedules across R=25 and R=32 via CL_MEM_ALLOC_HOST_PTR,
  * and appends the top GPU-discovered candidates to build/v43_sfs_candidates.json.
@@ -132,7 +133,7 @@ static const char *ARX_REBOUND_CL =
 "  uint score, hw_iv, hw_dw16, hw_sched, hw_ds16;\n"
 "  uint s0_a[8], s0_b[8], m_a[16], m_b[16], s_end[8];\n"
 "} GpuCand;\n"
-"__kernel void sfs_rebound_scan(uint rounds, ulong base_seed, uint iters_per_wi, __global GpuCand *out){\n"
+"__kernel void bwd_state_match_scan(uint rounds, ulong base_seed, uint iters_per_wi, __global GpuCand *out){\n"
 "  uint gid = get_global_id(0);\n"
 "  ulong rng = base_seed ^ ((ulong)gid * 0x517cc1b727220a95UL) ^ ((ulong)rounds << 40);\n"
 "  GpuCand best; best.score = 0x0FFFFFFFu;\n"
@@ -223,18 +224,28 @@ static void append_gpu_candidates_json(const char *path, const GpuCandidate *c25
     const int rds[2] = {25, 32};
     for (int idx = 0; idx < 2; ++idx) {
         const GpuCandidate *c = list[idx];
-        uint32_t ivd[8];
-        for (int i = 0; i < 8; ++i) ivd[i] = c->s0_a[i] ^ c->s0_b[i];
-        char s0a[256], s0b[256], ivs[256], ma[512], mb[512], send[256];
+        uint32_t ivd[8], dma_u32[8], dmb_u32[8];
+        uint32_t hw_dm = 0;
+        for (int i = 0; i < 8; ++i) {
+            ivd[i] = c->s0_a[i] ^ c->s0_b[i];
+            dma_u32[i] = c->s0_a[i] + c->s_end[i];
+            dmb_u32[i] = c->s0_b[i] + c->s_end[i];
+            hw_dm += pop32(dma_u32[i] ^ dmb_u32[i]);
+        }
+        int is_true_sfs = (c->hw_iv == 0u && hw_dm == 0u);
+        char s0a[256], s0b[256], ivs[256], ma[512], mb[512], send[256], dma[256], dmb[256];
         fmt_hex_array(s0a, sizeof(s0a), c->s0_a, 8);
         fmt_hex_array(s0b, sizeof(s0b), c->s0_b, 8);
         fmt_hex_array(ivs, sizeof(ivs), ivd, 8);
         fmt_hex_array(ma, sizeof(ma), c->m_a, 16);
         fmt_hex_array(mb, sizeof(mb), c->m_b, 16);
         fmt_hex_array(send, sizeof(send), c->s_end, 8);
+        fmt_hex_array(dma, sizeof(dma), dma_u32, 8);
+        fmt_hex_array(dmb, sizeof(dmb), dmb_u32, 8);
         fprintf(fp,
             "    {\n"
-            "      \"mode\": \"mode_b_sfs_opencl_r%d\",\n"
+            "      \"mode\": \"mode_b_coupled_bwd_state_match_opencl_r%d\",\n"
+            "      \"classification\": \"coupled_bwd_state_match\",\n"
             "      \"source\": \"adreno_opencl\",\n"
             "      \"rounds\": %d,\n"
             "      \"hw_iv_delta\": %u,\n"
@@ -242,16 +253,21 @@ static void append_gpu_candidates_json(const char *path, const GpuCandidate *c25
             "      \"hw_dw_sched\": %u,\n"
             "      \"hw_ds16\": %u,\n"
             "      \"hw_ds_out\": 0,\n"
+            "      \"hw_dm_out\": %u,\n"
+            "      \"is_true_sfs\": %s,\n"
             "      \"s0_a\": %s,\n"
             "      \"s0_b\": %s,\n"
             "      \"iv_delta\": %s,\n"
             "      \"m_a\": %s,\n"
             "      \"m_b\": %s,\n"
             "      \"s_out_a\": %s,\n"
-            "      \"s_out_b\": %s\n"
+            "      \"s_out_b\": %s,\n"
+            "      \"dm_out_a\": %s,\n"
+            "      \"dm_out_b\": %s\n"
             "    }%s\n",
             rds[idx], rds[idx], c->hw_iv, c->hw_dw16, c->hw_sched, c->hw_ds16,
-            s0a, s0b, ivs, ma, mb, send, send, (idx == 0) ? "," : ""
+            hw_dm, is_true_sfs ? "true" : "false",
+            s0a, s0b, ivs, ma, mb, send, send, dma, dmb, (idx == 0) ? "," : ""
         );
     }
     fprintf(fp, "  ]\n}\n");
@@ -299,7 +315,7 @@ int main(void) {
         fprintf(stderr, "OpenCL build error: %d\n", err);
         return 2;
     }
-    cl_kernel kern = f.Kern(prog, "sfs_rebound_scan", &err);
+    cl_kernel kern = f.Kern(prog, "bwd_state_match_scan", &err);
 
     const size_t n_wi = 4096;
     const cl_uint iters_per_wi = 64; /* 262,144 GPU rebound states per round count */
@@ -335,14 +351,18 @@ int main(void) {
 
     append_gpu_candidates_json("build/v43_sfs_candidates.json", &best25, &best32);
 
-    uint32_t chk_iv25 = 0, chk_iv32 = 0;
+    uint32_t chk_iv25 = 0, chk_iv32 = 0, chk_dm25 = 0, chk_dm32 = 0;
     for (int i = 0; i < 8; ++i) {
         chk_iv25 += pop32(best25.s0_a[i] ^ best25.s0_b[i]);
         chk_iv32 += pop32(best32.s0_a[i] ^ best32.s0_b[i]);
+        chk_dm25 += pop32((best25.s0_a[i] + best25.s_end[i]) ^ (best25.s0_b[i] + best25.s_end[i]));
+        chk_dm32 += pop32((best32.s0_a[i] + best32.s_end[i]) ^ (best32.s0_b[i] + best32.s_end[i]));
     }
+    int is_sfs25 = (chk_iv25 == 0u && chk_dm25 == 0u);
+    int is_sfs32 = (chk_iv32 == 0u && chk_dm32 == 0u);
     printf("V43_OPENCL_REBOUND [plat=%s | dev=%s | 2x262144_trials | %.3fs]\n", pname, dname, elapsed);
-    printf("  GPU_SFS_R25: dS25=0 | hw(dIV)=%u | hw(dW16)=%u | hw(dW16..24)=%u\n", chk_iv25, best25.hw_dw16, best25.hw_sched);
-    printf("  GPU_SFS_R32: dS32=0 | hw(dIV)=%u | hw(dW16)=%u | hw(dW16..31)=%u\n", chk_iv32, best32.hw_dw16, best32.hw_sched);
+    printf("  GPU_COUPLED_BWD_STATE_MATCH_R25: dS25=0 | hw(dIV)=%u | hw(dDM)=%u | is_true_sfs=%d | hw(dW16)=%u | hw(dW16..24)=%u\n", chk_iv25, chk_dm25, is_sfs25, best25.hw_dw16, best25.hw_sched);
+    printf("  GPU_COUPLED_BWD_STATE_MATCH_R32: dS32=0 | hw(dIV)=%u | hw(dDM)=%u | is_true_sfs=%d | hw(dW16)=%u | hw(dW16..31)=%u\n", chk_iv32, chk_dm32, is_sfs32, best32.hw_dw16, best32.hw_sched);
 
     f.RelMem(out_buf);
     f.RelKern(kern);
