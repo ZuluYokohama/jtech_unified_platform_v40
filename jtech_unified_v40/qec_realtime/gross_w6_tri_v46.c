@@ -798,6 +798,8 @@ static int run_gross_v46_core(
     uint64_t seed_base,
     int allow_log_err,
     float prior_beta,
+    int prior_syn_max,
+    int prior_min_hit,
     const float *ext_prior_buf,
     const uint8_t *ext_prior_u8,
     uint8_t *dump_syn_buf,
@@ -936,71 +938,165 @@ static int run_gross_v46_core(
                     }
                 }
 
+                int win_use_prior = 0;
+                uint16_t gate_mask = 0;
                 if (use_prior_ws) {
-                    for (int v = 0; v < n_active_v; ++v) {
-                        float base_l = llr0_arr[v];
-                        float tmp[16];
-                        uint16_t hit_m = 0;
-                        if (ext_prior_u8) {
-                            hit_m = need_mask;
-                            for (int l = 0; l < 16; ++l) {
-                                if (!((need_mask >> l) & 1u)) { tmp[l] = base_l; continue; }
-                                float pv_npu = (float)ext_prior_u8[(win_slot_base + (size_t)l) * (size_t)W6_N + (size_t)v];
-                                float lv = base_l - prior_beta * pv_npu;
-                                tmp[l] = (lv < 0.05f) ? 0.05f : lv;
+                    uint16_t syn_wt[16] = {0};
+                    for (int d = 0; d < W6_M; ++d) {
+                        uint16_t dm = win_dm[d];
+                        while (dm) {
+                            int l = jtech_ctz32((uint32_t)dm);
+                            syn_wt[l]++;
+                            dm &= (uint16_t)(dm - 1);
+                        }
+                    }
+                    int smax = (prior_syn_max > 0) ? prior_syn_max : W6_M;
+                    for (int l = 0; l < 16; ++l) {
+                        if ((need_mask & (uint16_t)(1u << l)) && (int)syn_wt[l] > 0 && (int)syn_wt[l] <= smax) {
+                            gate_mask |= (uint16_t)(1u << l);
+                        }
+                    }
+                    win_use_prior = (gate_mask != 0) ? 1 : 0;
+                }
+
+                if (win_use_prior) {
+                    int min_h = (prior_min_hit > 1) ? prior_min_hit : 1;
+                    if (ext_prior_u8) {
+                        for (int v = 0; v < n_active_v; ++v) {
+#if USE_QEC_FP16
+                            float l0 = llr0_arr[v] > 60.0f ? 60.0f : llr0_arr[v];
+                            prior_ws_h[v] = fp16_from_f32(l0);
+#else
+                            prior_ws_f[v] = v16f_set1(llr0_arr[v]);
+#endif
+                        }
+                        uint16_t gm = gate_mask;
+                        while (gm) {
+                            int l = jtech_ctz32((uint32_t)gm);
+                            gm &= (uint16_t)(gm - 1);
+                            const uint8_t *row = ext_prior_u8 + (win_slot_base + (size_t)l) * (size_t)W6_N;
+                            int v = 0;
+#if defined(__aarch64__) || defined(_M_ARM64)
+                            uint8_t min_h_u8 = (min_h > 255) ? 255 : (uint8_t)min_h;
+                            for (; v + 16 <= n_active_v; v += 16) {
+                                uint8x16_t vec = vld1q_u8(row + v);
+                                if (vmaxvq_u8(vec) < min_h_u8) continue;
+                                for (int k = 0; k < 16; ++k) {
+                                    uint8_t hit = row[v + k];
+                                    if (hit >= min_h_u8) {
+                                        int vi = v + k;
+                                        float lv = llr0_arr[vi] - prior_beta * (float)hit;
+                                        if (lv < 0.05f) lv = 0.05f;
+#if USE_QEC_FP16
+                                        if (lv > 60.0f) lv = 60.0f;
+                                        __fp16 hv = (__fp16)lv;
+                                        memcpy((uint8_t *)&prior_ws_h[vi] + (size_t)l * sizeof(__fp16), &hv, sizeof(__fp16));
+#else
+                                        memcpy((uint8_t *)&prior_ws_f[vi] + (size_t)l * sizeof(float), &lv, sizeof(float));
+#endif
+                                    }
+                                }
                             }
-                        } else if (ext_prior_buf) {
-                            hit_m = need_mask;
-                            for (int l = 0; l < 16; ++l) {
-                                if (!((need_mask >> l) & 1u)) { tmp[l] = base_l; continue; }
-                                float pv_npu = ext_prior_buf[(win_slot_base + (size_t)l) * (size_t)W6_N + (size_t)v];
-                                float lv = base_l - prior_beta * pv_npu;
-                                tmp[l] = (lv < 0.05f) ? 0.05f : lv;
+#endif
+                            for (; v < n_active_v; ++v) {
+                                uint8_t hit = row[v];
+                                if ((int)hit >= min_h) {
+                                    float lv = llr0_arr[v] - prior_beta * (float)hit;
+                                    if (lv < 0.05f) lv = 0.05f;
+#if USE_QEC_FP16
+                                    if (lv > 60.0f) lv = 60.0f;
+                                    __fp16 hv = (__fp16)lv;
+                                    memcpy((uint8_t *)&prior_ws_h[v] + (size_t)l * sizeof(__fp16), &hv, sizeof(__fp16));
+#else
+                                    memcpy((uint8_t *)&prior_ws_f[v] + (size_t)l * sizeof(float), &lv, sizeof(float));
+#endif
+                                }
                             }
-                        } else {
-                            for (int l = 0; l < 16; ++l) tmp[l] = base_l;
+                        }
+                    } else if (ext_prior_buf) {
+                        for (int v = 0; v < n_active_v; ++v) {
+#if USE_QEC_FP16
+                            float l0 = llr0_arr[v] > 60.0f ? 60.0f : llr0_arr[v];
+                            prior_ws_h[v] = fp16_from_f32(l0);
+#else
+                            prior_ws_f[v] = v16f_set1(llr0_arr[v]);
+#endif
+                        }
+                        uint16_t gm = gate_mask;
+                        while (gm) {
+                            int l = jtech_ctz32((uint32_t)gm);
+                            gm &= (uint16_t)(gm - 1);
+                            const float *row = ext_prior_buf + (win_slot_base + (size_t)l) * (size_t)W6_N;
+                            for (int v = 0; v < n_active_v; ++v) {
+                                float pv_npu = row[v];
+                                if (pv_npu >= (float)min_h - 1e-4f) {
+                                    float lv = llr0_arr[v] - prior_beta * pv_npu;
+                                    if (lv < 0.05f) lv = 0.05f;
+#if USE_QEC_FP16
+                                    if (lv > 60.0f) lv = 60.0f;
+                                    __fp16 hv = (__fp16)lv;
+                                    memcpy((uint8_t *)&prior_ws_h[v] + (size_t)l * sizeof(__fp16), &hv, sizeof(__fp16));
+#else
+                                    memcpy((uint8_t *)&prior_ws_f[v] + (size_t)l * sizeof(float), &lv, sizeof(float));
+#endif
+                                }
+                            }
+                        }
+                    } else {
+                        for (int v = 0; v < n_active_v; ++v) {
+                            float base_l = llr0_arr[v];
+                            uint8_t hit_cnt[16] = {0};
+                            uint16_t hit_m = 0;
                             for (int w = 0; w < 7; ++w) {
                                 uint64_t bits = W6_H_COL[v][w];
                                 while (bits) {
                                     int c = (w << 6) + jtech_ctz64(bits);
-                                    hit_m |= win_dm[c];
-                                    if (win_dm[c]) {
-                                        uint16_t m = win_dm[c];
-                                        while (m) {
-                                            int l = jtech_ctz32((uint32_t)m);
-                                            tmp[l] -= prior_beta;
-                                            m &= (uint16_t)(m - 1);
-                                        }
+                                    uint16_t m = (uint16_t)(win_dm[c] & gate_mask);
+                                    hit_m |= m;
+                                    while (m) {
+                                        int l = jtech_ctz32((uint32_t)m);
+                                        hit_cnt[l]++;
+                                        m &= (uint16_t)(m - 1);
                                     }
                                     bits &= bits - 1;
                                 }
                             }
+                            float tmp[16];
+                            uint16_t mod_m = 0;
                             if (hit_m) {
-                                for (int l = 0; l < 16; ++l) if (tmp[l] < 0.05f) tmp[l] = 0.05f;
+                                for (int l = 0; l < 16; ++l) {
+                                    if ((int)hit_cnt[l] >= min_h) {
+                                        float lv = base_l - prior_beta * (float)hit_cnt[l];
+                                        tmp[l] = (lv < 0.05f) ? 0.05f : lv;
+                                        mod_m |= (uint16_t)(1u << l);
+                                    } else {
+                                        tmp[l] = base_l;
+                                    }
+                                }
                             }
-                        }
 #if USE_QEC_FP16
-                        if (hit_m) {
-                            for (int l = 0; l < 16; ++l) if (tmp[l] > 60.0f) tmp[l] = 60.0f;
-                            __fp16 htmp[16];
-                            for (int l = 0; l < 16; ++l) htmp[l] = (__fp16)tmp[l];
-                            prior_ws_h[v].h[0] = vld1q_f16(htmp);
-                            prior_ws_h[v].h[1] = vld1q_f16(htmp + 8);
-                        } else {
-                            float l0 = base_l > 60.0f ? 60.0f : base_l;
-                            prior_ws_h[v] = fp16_from_f32(l0);
-                        }
+                            if (mod_m) {
+                                for (int l = 0; l < 16; ++l) if (tmp[l] > 60.0f) tmp[l] = 60.0f;
+                                __fp16 htmp[16];
+                                for (int l = 0; l < 16; ++l) htmp[l] = (__fp16)tmp[l];
+                                prior_ws_h[v].h[0] = vld1q_f16(htmp);
+                                prior_ws_h[v].h[1] = vld1q_f16(htmp + 8);
+                            } else {
+                                float l0 = base_l > 60.0f ? 60.0f : base_l;
+                                prior_ws_h[v] = fp16_from_f32(l0);
+                            }
 #else
-                        prior_ws_f[v] = v16f_loadu(tmp);
+                            prior_ws_f[v] = mod_m ? v16f_loadu(tmp) : v16f_set1(base_l);
 #endif
+                        }
                     }
                 }
 
                 uint16_t ehat_mask[W6_N];
 #if USE_QEC_FP16
-                int cmask = decode_w6_tier1_16way_fp16(win_dm, llr0_arr, prior_ws_h, use_prior_ws, n_active_v, need_mask, 0.75f, 8, q1, r1, ehat_mask);
+                int cmask = decode_w6_tier1_16way_fp16(win_dm, llr0_arr, prior_ws_h, win_use_prior, n_active_v, need_mask, 0.75f, 8, q1, r1, ehat_mask);
 #else
-                int cmask = decode_w6_tier1_16way(win_dm, llr0_arr, prior_ws_f, use_prior_ws, n_active_v, need_mask, 0.75f, 8, q1, r1, ehat_mask);
+                int cmask = decode_w6_tier1_16way(win_dm, llr0_arr, prior_ws_f, win_use_prior, n_active_v, need_mask, 0.75f, 8, q1, r1, ehat_mask);
 #endif
                 t1_wins += jtech_popcnt32((uint32_t)(cmask & 0xFFFF));
 
@@ -1130,7 +1226,34 @@ GROSS_W6_EXPORT int gross_w6_tri_v46_run_mem(
     }
     return run_gross_v46_core(
         p_phys, stream_batches, threads, r_stream, osd_cs, seed, allow_log_err,
-        prior_beta, NULL, prior_u8_in, syn_u8_out, metrics_out, 1
+        prior_beta, W6_M, 1, NULL, prior_u8_in, syn_u8_out, metrics_out, 1
+    );
+}
+
+GROSS_W6_EXPORT int gross_w6_tri_v46_run_mem_v60(
+    double p_phys,
+    int stream_batches,
+    int threads,
+    int r_stream,
+    int osd_cs,
+    uint64_t seed,
+    int allow_log_err,
+    float prior_beta,
+    int prior_syn_max,
+    int prior_min_hit,
+    const uint8_t *prior_u8_in,
+    uint8_t *syn_u8_out,
+    GrossV46Metrics *metrics_out
+) {
+    if (syn_u8_out) {
+        int rs = (r_stream < W6_R) ? W6_R : r_stream;
+        int n_win = rs - W6_R + 1;
+        size_t total_slots = (size_t)stream_batches * (size_t)n_win * 16U;
+        memset(syn_u8_out, 0, total_slots * (size_t)W6_M);
+    }
+    return run_gross_v46_core(
+        p_phys, stream_batches, threads, r_stream, osd_cs, seed, allow_log_err,
+        prior_beta, prior_syn_max, prior_min_hit, NULL, prior_u8_in, syn_u8_out, metrics_out, 1
     );
 }
 
@@ -1149,6 +1272,8 @@ int main(int argc, char **argv) {
 
     int osd_cs_lambda = 0;
     float prior_beta = 0.0f;
+    int prior_syn_max = W6_M;
+    int prior_min_hit = 1;
     uint64_t seed_base = 0x290020261208ULL;
     int allow_log_err = 0;
     const char *dump_syn_bin = NULL;
@@ -1157,6 +1282,8 @@ int main(int argc, char **argv) {
     for (int i = arg_idx; i < argc; ++i) {
         if (strcmp(argv[i], "--osd-cs") == 0 && i + 1 < argc) osd_cs_lambda = atoi(argv[++i]);
         else if (strcmp(argv[i], "--prior-beta") == 0 && i + 1 < argc) prior_beta = (float)atof(argv[++i]);
+        else if (strcmp(argv[i], "--prior-syn-max") == 0 && i + 1 < argc) prior_syn_max = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--prior-min-hit") == 0 && i + 1 < argc) prior_min_hit = atoi(argv[++i]);
         else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) seed_base = strtoull(argv[++i], NULL, 0);
         else if (strcmp(argv[i], "--allow-log-err") == 0) allow_log_err = 1;
         else if (strcmp(argv[i], "--dump-syn-bin") == 0 && i + 1 < argc) dump_syn_bin = argv[++i];
@@ -1204,7 +1331,8 @@ int main(int argc, char **argv) {
 
     int rc = run_gross_v46_core(
         p_phys, stream_batches, n_threads, r_stream, osd_cs_lambda, seed_base,
-        allow_log_err, prior_beta, ext_prior_buf, ext_prior_u8, dump_syn_buf, NULL, 0
+        allow_log_err, prior_beta, prior_syn_max, prior_min_hit,
+        ext_prior_buf, ext_prior_u8, dump_syn_buf, NULL, 0
     );
 
     if (dump_syn_buf && dump_syn_bin) {

@@ -64,7 +64,8 @@ if ((Test-Path $triHalExe) -and (Test-Path (Join-Path $Root "qcc_apex\kernels"))
         @("qcc_apex\kernels\angle_k_packed_w5_7b_v57.kmx", 12, 35, 128),
         @("qcc_apex\kernels\invsqrt_v19_physical_certified.kmx", 22, 0, 128),
         @("qcc_apex\kernels\invsqrt_v27_ad6_c24_champ.kmx", 22, 0, 128),
-        @("qcc_apex\kernels\invsqrt_v31_champ.kmx", 22, 0, 128)
+        @("qcc_apex\kernels\invsqrt_v31_champ.kmx", 22, 0, 128),
+        @("qcc_apex\kernels\invsqrt_v33_champ.kmx", 22, 0, 128)
     )
     foreach ($qc in $qccCases) {
         $qp = Join-Path $Root $qc[0]

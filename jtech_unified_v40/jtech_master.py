@@ -58,7 +58,7 @@ def cmd_status(_: argparse.Namespace) -> int:
         pass
     bins = sorted(p.name for p in BUILD.glob("*")) if BUILD.exists() else []
     info = {
-        "version": "v59_apex_projection",
+        "version": "v60_zenbook_push",
         "python": sys.executable,
         "machine": platform.machine(),
         "os": platform.system(),
@@ -83,7 +83,7 @@ def cmd_verify_kmx(args: argparse.Namespace) -> int:
         str(ROOT / "qcc_apex" / "kernels"),
         "--batches", "4",
         "--threads", str(args.threads),
-        "--json", str(ITERS / "v59_kmx_44_audit.json"),
+        "--json", str(ITERS / "v60_kmx_45_audit.json"),
     ])
     qcc_cases = [
         ("qcc_apex/kernels/gf12_mul_42t_0t_uncomp_37q.kmx", 24, 12, 64),
@@ -97,6 +97,7 @@ def cmd_verify_kmx(args: argparse.Namespace) -> int:
         ("qcc_apex/kernels/invsqrt_v19_physical_certified.kmx", 22, 0, 128),
         ("qcc_apex/kernels/invsqrt_v27_ad6_c24_champ.kmx", 22, 0, 128),
         ("qcc_apex/kernels/invsqrt_v31_champ.kmx", 22, 0, 128),
+        ("qcc_apex/kernels/invsqrt_v33_champ.kmx", 22, 0, 128),
     ]
     for rel, ni, no, qc in qcc_cases:
         _run([str(tri_hal), str(ROOT / rel), str(ni), str(no), str(qc)])
@@ -124,13 +125,17 @@ def cmd_invsqrt(_: argparse.Namespace) -> int:
     _run([sys.executable, str(ROOT / "qcc_apex" / "compile_invsqrt_v29_isqrt_proto.py")])
     _run([sys.executable, str(ROOT / "qcc_apex" / "compile_invsqrt_v31_zeromean_pade.py")])
     _run([sys.executable, str(ROOT / "qcc_apex" / "compile_invsqrt_v32_sliced_search.py")])
+    _run([sys.executable, str(ROOT / "qcc_apex" / "compile_invsqrt_v33_joint_pade.py")])
+    _run([sys.executable, str(ROOT / "qcc_apex" / "compile_invsqrt_v34_q44_isqrt.py")])
     _run([str(tri_hal), str(ROOT / "qcc_apex" / "kernels" / "invsqrt_v27_ad6_c24_champ.kmx"), "22", "0", "128"])
     _run([str(tri_hal), str(ROOT / "qcc_apex" / "kernels" / "invsqrt_v31_champ.kmx"), "22", "0", "128"])
+    _run([str(tri_hal), str(ROOT / "qcc_apex" / "kernels" / "invsqrt_v33_champ.kmx"), "22", "0", "128"])
+    _run([str(tri_hal), str(ROOT / "qcc_apex" / "artifacts" / "invsqrt_v34_q44_isqrt.kmx"), "22", "0", "128"])
     return 0
 
 
 def cmd_qec_npu(_: argparse.Namespace) -> int:
-    _run([sys.executable, str(ROOT / "qec_realtime" / "gross_w6_npu_bridge_v59.py")])
+    _run([sys.executable, str(ROOT / "qec_realtime" / "gross_w6_npu_bridge_v60.py")])
     return 0
 
 
@@ -140,20 +145,20 @@ def seal_master_ledger() -> Path:
 
     ledger = Ledger()
     for name in (
-        "v59_kmx_44_audit.json",
+        "v60_kmx_45_audit.json",
         "v59_gf2_8_best.json",
         "v59_gf2_12_best.json",
         "v59_dfthc_accel_report.json",
-        "v59_invsqrt_v31_report.json",
-        "v59_invsqrt_v32_report.json",
-        "v59_npu_qec_bridge.json",
-        "v59_apex_projection_vv.json",
+        "v60_invsqrt_v33_report.json",
+        "v60_invsqrt_v34_q44_report.json",
+        "v60_npu_qec_bridge.json",
+        "v60_zenbook_push_vv.json",
     ):
         p = ITERS / name
         if p.exists():
             raw = p.read_bytes()
             ledger.append_event(
-                "v59_artifact_receipt",
+                "v60_artifact_receipt",
                 {
                     "file": f"iterations/{name}",
                     "bytes": len(raw),
@@ -162,7 +167,7 @@ def seal_master_ledger() -> Path:
             )
     ok, n_ev, err = ledger.verify_chain()
     assert ok, f"Ledger chain failed: {err}"
-    out_ledger = ITERS / "v59_master_ledger.jsonl"
+    out_ledger = ITERS / "v60_master_ledger.jsonl"
     ledger.export_jsonl(out_ledger)
     _run([sys.executable, str(ROOT / "btc_stratum" / "sheaf_verify.py"), "--verify", str(out_ledger)])
     return out_ledger
@@ -194,14 +199,14 @@ def build_handoff_manifest() -> Path:
     ITERS.mkdir(parents=True, exist_ok=True)
     receipts: dict[str, dict] = {}
     for key, fname in (
-        ("kmx_44_audit", "v59_kmx_44_audit.json"),
+        ("kmx_45_audit", "v60_kmx_45_audit.json"),
         ("gf2_8_best", "v59_gf2_8_best.json"),
         ("gf2_12_best", "v59_gf2_12_best.json"),
         ("dfthc_accel", "v59_dfthc_accel_report.json"),
-        ("invsqrt_v31", "v59_invsqrt_v31_report.json"),
-        ("invsqrt_v32", "v59_invsqrt_v32_report.json"),
-        ("npu_qec_bridge", "v59_npu_qec_bridge.json"),
-        ("zenbook_qualify_vv", "v59_apex_projection_vv.json"),
+        ("invsqrt_v33", "v60_invsqrt_v33_report.json"),
+        ("invsqrt_v34_q44", "v60_invsqrt_v34_q44_report.json"),
+        ("npu_qec_bridge_v60", "v60_npu_qec_bridge.json"),
+        ("zenbook_qualify_vv", "v60_zenbook_push_vv.json"),
     ):
         p = ITERS / fname
         if p.exists():
@@ -233,13 +238,14 @@ def build_handoff_manifest() -> Path:
         "methods_wcnf/seed_gf2_schemes_v59.py",
         "qec_realtime/gross_w6_tri_v46.c",
         "qec_realtime/gross_w6_npu_bridge_v59.py",
+        "qec_realtime/gross_w6_npu_bridge_v60.py",
         "methods_arx/verify_arx_fips.py",
     ):
         p = ROOT / rel
         if p.exists():
             manifest_paths.append(p)
-    for p in sorted(ITERS.glob("v59_*.json*")):
-        if p.name != "handoff_v59.json":
+    for p in sorted(list(ITERS.glob("v59_*.json*")) + list(ITERS.glob("v60_*.json*"))):
+        if p.name not in ("handoff_v59.json", "handoff_v60.json"):
             manifest_paths.append(p)
 
     seen = set()
@@ -258,7 +264,7 @@ def build_handoff_manifest() -> Path:
 
     handoff = {
         "schema": "grokbot.handoff.v1",
-        "version": "v59_apex_projection",
+        "version": "v60_zenbook_push",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "source_host": "Zenbook A14 UX3407QA (Snapdragon X Plus X1P-42-100, Windows 11 ARM64 + WSL2)",
         "target_host": "WBeast (RTX 5070 sm_120)",
@@ -283,7 +289,7 @@ def build_handoff_manifest() -> Path:
                 "python3 qcc_apex/dfthcsos_15loader_hybrid_v57.py "
                 "--npz qcc_apex/artifacts/dfthcsos_kink_b7_r52.npz --brot 7 --w-pack 5 --out-dir qcc_apex/artifacts/dfthcsos_loaders"
             ),
-            "zenbook_verify_all": "powershell -ExecutionPolicy Bypass -File qualify_zenbook.ps1 -IterTag v59_apex_projection -Backend hybrid -QecBin v46",
+            "zenbook_verify_all": "powershell -ExecutionPolicy Bypass -File qualify_zenbook.ps1 -IterTag v60_zenbook_push -Backend hybrid -QecBin v46",
             "master_cli_verify_kmx": "python jtech_master.py verify-kmx",
         },
         "verified_metrics": {
@@ -292,7 +298,7 @@ def build_handoff_manifest() -> Path:
         },
         "sha256_manifest": sha_manifest,
     }
-    out_p = ITERS / "handoff_v59.json"
+    out_p = ITERS / "handoff_v60.json"
     out_p.write_text(json.dumps(handoff, indent=2), encoding="utf-8")
     print(f"[HANDOFF] Wrote {out_p} ({len(sha_manifest)} files hashed)")
     return out_p
@@ -305,26 +311,26 @@ def cmd_handoff(_: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="JTechAI Unified Platform Master CLI (v59)")
+    ap = argparse.ArgumentParser(description="JTechAI Unified Platform Master CLI (v60)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("status", help="Inspect silicon backends, kernels, and built targets")
 
-    p_kmx = sub.add_parser("verify-kmx", help="Run kmx_verify_v46_bin (44 kernels) + kmb_tri_hal_verify (11 qcc_apex kernels)")
+    p_kmx = sub.add_parser("verify-kmx", help="Run kmx_verify_v46_bin (45 kernels) + kmb_tri_hal_verify (12 qcc_apex kernels)")
     p_kmx.add_argument("--threads", type=int, default=8)
 
     sub.add_parser("gf2", help="Run GF(2^k) scheme verification & DQI GF(2^12) checks")
     sub.add_parser("dfthc", help="Run C11 OpenMP ANF accelerator selftest, ctypes bench & DFTHCSOS v59")
-    sub.add_parser("invsqrt", help="Run v29/v31/v32 & Tri-HAL certify v27/v31")
-    sub.add_parser("qec-npu", help="Run zero-copy uint8 Hexagon V73 NPU -> gross_w6_tri_v46 bridge (v59)")
+    sub.add_parser("invsqrt", help="Run v29/v31/v32/v33/v34 & Tri-HAL certify v27/v31/v33/v34")
+    sub.add_parser("qec-npu", help="Run NEON sparse-skip & gated Hexagon V73 NPU -> gross_w6_tri_v46 bridge (v60)")
 
-    p_q = sub.add_parser("qualify", help="Run full qualification & seal v59_master_ledger.jsonl")
-    p_q.add_argument("--iter", default="v59_apex_projection")
+    p_q = sub.add_parser("qualify", help="Run full qualification & seal v60_master_ledger.jsonl")
+    p_q.add_argument("--iter", default="v60_zenbook_push")
     p_q.add_argument("--backend", default="hybrid")
     p_q.add_argument("--qec-bin", default="v46")
     p_q.add_argument("--threads", type=int, default=8)
 
-    sub.add_parser("handoff", help="Seal ledger & emit Grokbot-compatible iterations/handoff_v59.json")
+    sub.add_parser("handoff", help="Seal ledger & emit Grokbot-compatible iterations/handoff_v60.json")
 
     args = ap.parse_args()
     dispatch = {
