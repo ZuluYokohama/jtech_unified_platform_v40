@@ -58,7 +58,7 @@ ALLOWED_INSTRUCTIONS = {
 MAX_QUBIT_OR_BIT_ID = (2**30) // 1536  # 699,050
 MAX_NPZ_BYTES = 2**26  # 67,108,864
 ORBITALS = 76
-DFTHC_DEFAULT_QUBIT_CAP = 384
+DFTHC_DEFAULT_QUBIT_CAP = 128
 
 NPZ_SPEC: dict[str, tuple[str, tuple[Any, ...]]] = {
     "U": ("f", ("R", "B", ORBITALS)),
@@ -625,9 +625,12 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
 
-    inv_kmx = args.invsqrt_kmx or pick_best_invsqrt_kmx()
-    df_npz = args.dfthcsos_npz
-    out_zip = args.out_zip
+    inv_kmx = (args.invsqrt_kmx or pick_best_invsqrt_kmx()).resolve()
+    dqi_kmx = args.dqi_kmx.resolve() if args.dqi_kmx is not None else None
+    df_npz = args.dfthcsos_npz.resolve() if args.dfthcsos_npz is not None else None
+    df_angle_dir = args.dfthcsos_angle_dir.resolve() if args.dfthcsos_angle_dir is not None else None
+    out_zip = args.out_zip.resolve()
+    report_json = args.report_json.resolve()
 
     if args.self_test:
         synth_npz = REPO_ROOT / "qcc_apex" / "artifacts" / "_kaggle_stage" / "synth_femoco.npz"
@@ -670,14 +673,14 @@ def main() -> int:
     rep = build_submission_zip(
         out_zip=out_zip,
         invsqrt_kmx=inv_kmx,
-        dqi_kmx=args.dqi_kmx,
+        dqi_kmx=dqi_kmx,
         dfthcsos_npz=df_npz,
-        dfthcsos_angle_dir=args.dfthcsos_angle_dir,
+        dfthcsos_angle_dir=df_angle_dir,
         dfthcsos_q_cap=args.dfthcsos_q_cap,
         lower_push_condition=args.lower_push_condition,
         skip_exhaustive=args.skip_exhaustive,
         run_official_metric=args.run_official_metric,
-        report_json=args.report_json,
+        report_json=report_json,
     )
     print(json.dumps({"status": "PACKAGE_PASS", "zip_validation": rep["zip_validation"]}, indent=2))
     return 0

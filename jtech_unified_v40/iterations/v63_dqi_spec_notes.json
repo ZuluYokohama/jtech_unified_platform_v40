@@ -1,0 +1,43 @@
+{
+  "benchmark": "Benchmark II: DQI Reed-Solomon MBUC Syndrome Decoder",
+  "official_spec": {
+    "m": 4095,
+    "n": 70,
+    "degree": 12,
+    "r": 2016,
+    "max_errors": 35,
+    "num_shots": 102400,
+    "batch_size": 256,
+    "log2_delta": -128.0,
+    "z_pow_allowed": false,
+    "score_formula": "R(eps_plus) * Q^2 * T"
+  },
+  "register_contract": {
+    "syndrome_registers": "S0..S69 (km.q, width=12 bits each, little-endian, pairwise disjoint)",
+    "mbuc_registers": "E0..E4094 (km.b, width=12 bits each, little-endian, classical outcome bits)",
+    "contract": "S0..S69 restored identically, ancilla qubits returned to |0>, global phase multiplied by (-1)**sum_j popcount(e_j & M_j)"
+  },
+  "sample_submission_baseline": {
+    "file": "sample_submission/dqi.kmb",
+    "num_qubits": 1893,
+    "num_registers": 4165,
+    "num_ops": 86051014,
+    "toffoli_like": 5725461,
+    "hmr": 8446048,
+    "z_pow": 0
+  },
+  "kickmix_so_inspection": {
+    "binary_elf_machine": "x86_64 (EM_X86_64=62, Linux ELF64; not executable on Win ARM64 / aarch64 WSL2)",
+    "rodata_syntax_confirmed": [
+      "if b<idx> inline condition syntax (CCX/CCZ/CX ... if b0)",
+      "PUSH_CONDITION / POP_CONDITION"
+    ],
+    "gf2field_rodata_spec": "modulus=None chooses a low-weight primitive polynomial so that x (2) is a primitive element; primitive_element=None chooses the smallest primitive element in integer order.",
+    "gf2_12_math_candidates": {
+      "smallest_primitive_poly": "0x1053 (weight=5, x^12 + x^6 + x^4 + x + 1, primitive_element=2)",
+      "weight5_primitive_polys": ["0x1053", "0x1069", "0x1099", "0x10d1", "0x1107"],
+      "smallest_irreducible_nonprimitive": ["0x1009", "0x100f", "0x1017", "0x1021", "0x1033"],
+      "note": "Exact gf2_default_irreducible_poly(12) return value should be cross-checked on x86_64 host via `python3 -c 'import kickmix; print(hex(kickmix.GF2Field(12).modulus))'` before final DQI compilation."
+    }
+  }
+}

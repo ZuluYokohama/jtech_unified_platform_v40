@@ -53,6 +53,9 @@ fi
 if [ -f ftqc_stack/invsqrt_exhaustive_verify.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/invsqrt_exhaustive_verify.c -lm -o build/invsqrt_exhaustive_verify_bin
 fi
+if [ -f ftqc_stack/dfthcsos_angle_verify.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/dfthcsos_angle_verify.c -lm -o build/dfthcsos_angle_verify_bin
+fi
 if [ -f methods_wcnf/gf2_flip_graph_v59.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime methods_wcnf/gf2_flip_graph_v59.c -lm -o build/gf2_flip_graph_v59_bin
 fi

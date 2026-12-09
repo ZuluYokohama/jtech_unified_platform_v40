@@ -363,7 +363,7 @@ static void merge_stats(ThreadStats *dst, const ThreadStats *src) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "Usage: %s <circuit.kmx> [--limit N] [--threads T] [--json out.json]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <circuit.kmx> [--limit N|--max-x N] [--threads T] [--json out.json]\n", argv[0]);
         return 1;
     }
 
@@ -373,7 +373,7 @@ int main(int argc, char **argv) {
     int req_threads = 0;
 
     for (int i = 2; i < argc; i++) {
-        if (strcmp(argv[i], "--limit") == 0 && i + 1 < argc) {
+        if ((strcmp(argv[i], "--limit") == 0 || strcmp(argv[i], "--max-x") == 0) && i + 1 < argc) {
             unsigned long v = strtoul(argv[++i], NULL, 10);
             if (v >= 1 && v <= MAX_INPUT_X) limit_x = (uint32_t)v;
         } else if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) {
