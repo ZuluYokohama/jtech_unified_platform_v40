@@ -1,0 +1,60 @@
+{
+  "c11_64lane_benchmark": {
+    "anf_4096": {
+      "py_ms": 4.7,
+      "c11_64lane_ms": 0.495,
+      "speedup": 9.5
+    },
+    "zpow_28977": {
+      "py_ms": 9.02,
+      "c11_64lane_ms": 0.331,
+      "speedup": 27.3
+    }
+  },
+  "v31_best_qc": 171883.35,
+  "promoted_over_v31": false,
+  "results": [
+    {
+      "arch": "v30_q44_baseline_k6_d2",
+      "Q": 44,
+      "T": 22439,
+      "Z_POW": 1428,
+      "C_equiv": null,
+      "Q_times_C": null,
+      "speedup": 0.0,
+      "err_log2": -21.15,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false,
+      "eval_s": 1.65
+    },
+    {
+      "arch": "v30b_q44_minimax_k7_d2",
+      "Q": 44,
+      "T": 22999,
+      "Z_POW": 915,
+      "C_equiv": null,
+      "Q_times_C": null,
+      "speedup": 0.0,
+      "err_log2": -21.228,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false,
+      "eval_s": 1.95
+    },
+    {
+      "arch": "v30b_q44_minimax_k7_d1",
+      "Q": 44,
+      "T": 25266,
+      "Z_POW": 1007,
+      "C_equiv": null,
+      "Q_times_C": null,
+      "speedup": 0.0,
+      "err_log2": -21.401,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false,
+      "eval_s": 2.16
+    }
+  ]
+}

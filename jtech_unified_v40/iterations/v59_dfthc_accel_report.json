@@ -1,0 +1,30 @@
+{
+  "dims": {
+    "R": 52,
+    "B": 44,
+    "A": 2364,
+    "n_cols": 75,
+    "brot": 7
+  },
+  "word_descent": {
+    "xor_before": 577088,
+    "xor_after": 529863,
+    "python_ms": 370.623,
+    "v58_cli_ms": 44.768,
+    "v59_dll_ms": 0.297,
+    "speedup_vs_python": 1249.15,
+    "speedup_vs_v58_cli": 150.89
+  },
+  "anf_audit": {
+    "exact_d3_cols": 3,
+    "col18_perturbed_max_err": 1,
+    "col18_rejected": true,
+    "col0_naive_T": 15,
+    "col0_f2rank_T": 11,
+    "python_ms": 77.471,
+    "v58_cli_ms": 20.803,
+    "v59_dll_ms": 3.648,
+    "speedup_vs_python": 21.23,
+    "speedup_vs_v58_cli": 5.7
+  }
+}

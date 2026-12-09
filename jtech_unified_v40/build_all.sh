@@ -36,6 +36,7 @@ if [ -f methods_arx/sha256_sfs_v45.c ]; then
 fi
 if [ -f qec_realtime/gross_w6_tri_v46.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime qec_realtime/gross_w6_tri_v46.c qec_realtime/tri_machine_hal.c -lm -o build/gross_w6_tri_v46_bin
+    gcc $ARCH_FLAGS -shared -fPIC -DGROSS_W6_BUILD_DLL -I qec_realtime qec_realtime/gross_w6_tri_v46.c qec_realtime/tri_machine_hal.c -lm -o build/gross_w6_tri_v46.so
     if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
         gcc $ARCH_FLAGS -DJTECH_QEC_FP16=1 -I qec_realtime qec_realtime/gross_w6_tri_v46.c qec_realtime/tri_machine_hal.c -lm -o build/gross_w6_tri_v46_fp16_bin || true
     fi
@@ -49,8 +50,18 @@ fi
 if [ -f ftqc_stack/kmb_tri_hal_verify.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/kmb_tri_hal_verify.c qec_realtime/tri_machine_hal.c -lm -o build/kmb_tri_hal_verify
 fi
+if [ -f methods_wcnf/gf2_flip_graph_v59.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime methods_wcnf/gf2_flip_graph_v59.c -lm -o build/gf2_flip_graph_v59_bin
+fi
 if [ -f qcc_apex/dfthc_anf_accel_v58.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime qcc_apex/dfthc_anf_accel_v58.c -lm -o build/dfthc_anf_accel_v58
+fi
+if [ -f qcc_apex/dfthc_anf_accel_v59.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime qcc_apex/dfthc_anf_accel_v59.c -lm -o build/dfthc_anf_accel_v59
+    gcc $ARCH_FLAGS -shared -fPIC -DDFTHC_BUILD_DLL -I qec_realtime qcc_apex/dfthc_anf_accel_v59.c -lm -o build/dfthc_anf_accel_v59.so
+fi
+if [ -f qcc_apex/kickmix_fast_eval_v59.c ]; then
+    gcc $ARCH_FLAGS -shared -fPIC -I qec_realtime qcc_apex/kickmix_fast_eval_v59.c -lm -o build/kickmix_fast_eval_v59.so
 fi
 
 echo "[BUILD OK] Compiled targets in build/ ($ARCH_FLAGS)"

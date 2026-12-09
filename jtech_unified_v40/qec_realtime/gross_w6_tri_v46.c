@@ -42,6 +42,27 @@ typedef struct {
     uint16_t idx;
 } LlrIdx;
 
+#if defined(_WIN32)
+#define GROSS_W6_EXPORT __declspec(dllexport)
+#else
+#define GROSS_W6_EXPORT __attribute__((visibility("default")))
+#endif
+
+typedef struct {
+    int32_t precision_fp16;
+    int32_t r_stream;
+    int32_t streams;
+    int32_t rounds;
+    int32_t syn_viol;
+    int32_t t1_16way;
+    int32_t t2_relay;
+    int32_t t3_osd;
+    int32_t log_err;
+    double p_phys;
+    double pL_cyc;
+    double latency_us_per_round;
+} GrossV46Metrics;
+
 static int cmp_llr_asc(const void *a, const void *b) {
     float da = ((const LlrIdx *)a)->llr;
     float db = ((const LlrIdx *)b)->llr;
@@ -768,37 +789,27 @@ static int decode_w6_tier2_relay_16lanes_v46(
     return 0;
 }
 
-int main(int argc, char **argv) {
-    double p_phys = (argc > 1) ? atof(argv[1]) : 0.001;
-    int stream_batches = (argc > 2) ? atoi(argv[2]) : 128;
-    int n_threads = (argc > 3) ? atoi(argv[3]) : 8;
-    int r_stream = 12;
-    int arg_idx = 4;
-    if (argc > 4 && argv[4][0] != '-') {
-        r_stream = atoi(argv[4]);
-        arg_idx = 5;
-    }
+static int run_gross_v46_core(
+    double p_phys,
+    int stream_batches,
+    int n_threads,
+    int r_stream,
+    int osd_cs_lambda,
+    uint64_t seed_base,
+    int allow_log_err,
+    float prior_beta,
+    const float *ext_prior_buf,
+    const uint8_t *ext_prior_u8,
+    uint8_t *dump_syn_buf,
+    GrossV46Metrics *metrics_out,
+    int quiet
+) {
     if (r_stream < W6_R) r_stream = W6_R;
-
-    int osd_cs_lambda = 0;
-    float prior_beta = 0.0f;
-    uint64_t seed_base = 0x290020261208ULL;
-    int allow_log_err = 0;
-    const char *dump_syn_bin = NULL;
-    const char *load_prior_bin = NULL;
-    for (int i = arg_idx; i < argc; ++i) {
-        if (strcmp(argv[i], "--osd-cs") == 0 && i + 1 < argc) osd_cs_lambda = atoi(argv[++i]);
-        else if (strcmp(argv[i], "--prior-beta") == 0 && i + 1 < argc) prior_beta = (float)atof(argv[++i]);
-        else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) seed_base = strtoull(argv[++i], NULL, 0);
-        else if (strcmp(argv[i], "--allow-log-err") == 0) allow_log_err = 1;
-        else if (strcmp(argv[i], "--dump-syn-bin") == 0 && i + 1 < argc) dump_syn_bin = argv[++i];
-        else if (strcmp(argv[i], "--load-prior-bin") == 0 && i + 1 < argc) load_prior_bin = argv[++i];
-    }
 
     uint32_t isa = hadukenn_detect_isa_caps();
     const char *backend = hadukenn_active_simd_backend();
 #if defined(_OPENMP)
-    omp_set_num_threads(n_threads);
+    omp_set_num_threads(n_threads > 0 ? n_threads : 8);
 #endif
 
     static float llr0_arr[W6_N];
@@ -822,27 +833,6 @@ int main(int argc, char **argv) {
     const int stride_rows = r_stream + 8;
     const int use_prior_ws = (prior_beta > 0.0f) ? 1 : 0;
     const int n_win_per_stream = r_stream - W6_R + 1;
-    const size_t total_win_slots = (size_t)stream_batches * (size_t)n_win_per_stream * 16U;
-
-    uint8_t *dump_syn_buf = NULL;
-    if (dump_syn_bin) {
-        dump_syn_buf = (uint8_t *)calloc(total_win_slots * (size_t)W6_M, sizeof(uint8_t));
-        if (!dump_syn_buf) { fprintf(stderr, "FATAL: dump_syn_buf OOM\n"); return 2; }
-    }
-    float *ext_prior_buf = NULL;
-    if (load_prior_bin) {
-        size_t need_floats = total_win_slots * (size_t)W6_N;
-        ext_prior_buf = (float *)malloc(need_floats * sizeof(float));
-        FILE *pfp = fopen(load_prior_bin, "rb");
-        if (!ext_prior_buf || !pfp || fread(ext_prior_buf, sizeof(float), need_floats, pfp) != need_floats) {
-            if (pfp) fclose(pfp);
-            free(ext_prior_buf);
-            free(dump_syn_buf);
-            fprintf(stderr, "FATAL: cannot read %zu float32 priors from %s\n", need_floats, load_prior_bin);
-            return 2;
-        }
-        fclose(pfp);
-    }
 
     double ts0 = jtech_now_sec();
 
@@ -947,14 +937,22 @@ int main(int argc, char **argv) {
                 }
 
                 if (use_prior_ws) {
-                    /* Hexagon V73 NPU float32 prior injection or inline s @ H^T check-adjacency modulation */
                     for (int v = 0; v < n_active_v; ++v) {
                         float base_l = llr0_arr[v];
                         float tmp[16];
                         uint16_t hit_m = 0;
-                        if (ext_prior_buf) {
+                        if (ext_prior_u8) {
                             hit_m = need_mask;
                             for (int l = 0; l < 16; ++l) {
+                                if (!((need_mask >> l) & 1u)) { tmp[l] = base_l; continue; }
+                                float pv_npu = (float)ext_prior_u8[(win_slot_base + (size_t)l) * (size_t)W6_N + (size_t)v];
+                                float lv = base_l - prior_beta * pv_npu;
+                                tmp[l] = (lv < 0.05f) ? 0.05f : lv;
+                            }
+                        } else if (ext_prior_buf) {
+                            hit_m = need_mask;
+                            for (int l = 0; l < 16; ++l) {
+                                if (!((need_mask >> l) & 1u)) { tmp[l] = base_l; continue; }
                                 float pv_npu = ext_prior_buf[(win_slot_base + (size_t)l) * (size_t)W6_N + (size_t)v];
                                 float lv = base_l - prior_beta * pv_npu;
                                 tmp[l] = (lv < 0.05f) ? 0.05f : lv;
@@ -1083,12 +1081,139 @@ int main(int argc, char **argv) {
     }
 
     double elapsed_us = (jtech_now_sec() - ts0) * 1e6;
+    int total_rounds = total_streams * r_stream;
+    double us_per_round = elapsed_us / (double)total_rounds;
+    double p_l_cyc = ((double)stream_log_errs / (double)total_streams) / (double)r_stream;
+    if (metrics_out) {
+        metrics_out->precision_fp16 = USE_QEC_FP16;
+        metrics_out->r_stream = r_stream;
+        metrics_out->streams = total_streams;
+        metrics_out->rounds = total_rounds;
+        metrics_out->syn_viol = syn_viol;
+        metrics_out->t1_16way = t1_wins;
+        metrics_out->t2_relay = t2_relay;
+        metrics_out->t3_osd = t3_osd;
+        metrics_out->log_err = stream_log_errs;
+        metrics_out->p_phys = p_phys;
+        metrics_out->pL_cyc = p_l_cyc;
+        metrics_out->latency_us_per_round = us_per_round;
+    }
+    if (!quiet) {
+        const char *tag = USE_QEC_FP16 ? "V46_TRI_FP16_R" : "V46_TRI_FP32_R";
+        printf("%s%d[thr=%d hal=%s isa=0x%x osd_cs=%d beta=%.2f]: p=%.4f streams=%d rounds=%d syn_viol=%d t1_16way=%d t2_relay=%d t3_osd=%d log_err=%d (pL_cyc=%.3e) latency=%.3fus/round\n",
+               tag, r_stream, n_threads, backend, isa, osd_cs_lambda, prior_beta, p_phys, total_streams, total_rounds, syn_viol,
+               t1_wins, t2_relay, t3_osd, stream_log_errs, p_l_cyc, us_per_round);
+    }
+    if (syn_viol != 0) return 1;
+    if (stream_log_errs != 0 && !allow_log_err) return 1;
+    return 0;
+}
+
+GROSS_W6_EXPORT int gross_w6_tri_v46_run_mem(
+    double p_phys,
+    int stream_batches,
+    int threads,
+    int r_stream,
+    int osd_cs,
+    uint64_t seed,
+    int allow_log_err,
+    float prior_beta,
+    const uint8_t *prior_u8_in,
+    uint8_t *syn_u8_out,
+    GrossV46Metrics *metrics_out
+) {
+    if (syn_u8_out) {
+        int rs = (r_stream < W6_R) ? W6_R : r_stream;
+        int n_win = rs - W6_R + 1;
+        size_t total_slots = (size_t)stream_batches * (size_t)n_win * 16U;
+        memset(syn_u8_out, 0, total_slots * (size_t)W6_M);
+    }
+    return run_gross_v46_core(
+        p_phys, stream_batches, threads, r_stream, osd_cs, seed, allow_log_err,
+        prior_beta, NULL, prior_u8_in, syn_u8_out, metrics_out, 1
+    );
+}
+
+#ifndef GROSS_W6_BUILD_DLL
+int main(int argc, char **argv) {
+    double p_phys = (argc > 1) ? atof(argv[1]) : 0.001;
+    int stream_batches = (argc > 2) ? atoi(argv[2]) : 128;
+    int n_threads = (argc > 3) ? atoi(argv[3]) : 8;
+    int r_stream = 12;
+    int arg_idx = 4;
+    if (argc > 4 && argv[4][0] != '-') {
+        r_stream = atoi(argv[4]);
+        arg_idx = 5;
+    }
+    if (r_stream < W6_R) r_stream = W6_R;
+
+    int osd_cs_lambda = 0;
+    float prior_beta = 0.0f;
+    uint64_t seed_base = 0x290020261208ULL;
+    int allow_log_err = 0;
+    const char *dump_syn_bin = NULL;
+    const char *load_prior_bin = NULL;
+    const char *load_prior_u8 = NULL;
+    for (int i = arg_idx; i < argc; ++i) {
+        if (strcmp(argv[i], "--osd-cs") == 0 && i + 1 < argc) osd_cs_lambda = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--prior-beta") == 0 && i + 1 < argc) prior_beta = (float)atof(argv[++i]);
+        else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) seed_base = strtoull(argv[++i], NULL, 0);
+        else if (strcmp(argv[i], "--allow-log-err") == 0) allow_log_err = 1;
+        else if (strcmp(argv[i], "--dump-syn-bin") == 0 && i + 1 < argc) dump_syn_bin = argv[++i];
+        else if (strcmp(argv[i], "--load-prior-bin") == 0 && i + 1 < argc) load_prior_bin = argv[++i];
+        else if (strcmp(argv[i], "--load-prior-u8") == 0 && i + 1 < argc) load_prior_u8 = argv[++i];
+    }
+
+    const int n_win_per_stream = r_stream - W6_R + 1;
+    const size_t total_win_slots = (size_t)stream_batches * (size_t)n_win_per_stream * 16U;
+
+    uint8_t *dump_syn_buf = NULL;
+    if (dump_syn_bin) {
+        dump_syn_buf = (uint8_t *)calloc(total_win_slots * (size_t)W6_M, sizeof(uint8_t));
+        if (!dump_syn_buf) { fprintf(stderr, "FATAL: dump_syn_buf OOM\n"); return 2; }
+    }
+    float *ext_prior_buf = NULL;
+    if (load_prior_bin) {
+        size_t need_floats = total_win_slots * (size_t)W6_N;
+        ext_prior_buf = (float *)malloc(need_floats * sizeof(float));
+        FILE *pfp = fopen(load_prior_bin, "rb");
+        if (!ext_prior_buf || !pfp || fread(ext_prior_buf, sizeof(float), need_floats, pfp) != need_floats) {
+            if (pfp) fclose(pfp);
+            free(ext_prior_buf);
+            free(dump_syn_buf);
+            fprintf(stderr, "FATAL: cannot read %zu float32 priors from %s\n", need_floats, load_prior_bin);
+            return 2;
+        }
+        fclose(pfp);
+    }
+    uint8_t *ext_prior_u8 = NULL;
+    if (load_prior_u8) {
+        size_t need_bytes = total_win_slots * (size_t)W6_N;
+        ext_prior_u8 = (uint8_t *)malloc(need_bytes);
+        FILE *pfp = fopen(load_prior_u8, "rb");
+        if (!ext_prior_u8 || !pfp || fread(ext_prior_u8, 1, need_bytes, pfp) != need_bytes) {
+            if (pfp) fclose(pfp);
+            free(ext_prior_u8);
+            free(ext_prior_buf);
+            free(dump_syn_buf);
+            fprintf(stderr, "FATAL: cannot read %zu uint8 priors from %s\n", need_bytes, load_prior_u8);
+            return 2;
+        }
+        fclose(pfp);
+    }
+
+    int rc = run_gross_v46_core(
+        p_phys, stream_batches, n_threads, r_stream, osd_cs_lambda, seed_base,
+        allow_log_err, prior_beta, ext_prior_buf, ext_prior_u8, dump_syn_buf, NULL, 0
+    );
+
     if (dump_syn_buf && dump_syn_bin) {
         FILE *dfp = fopen(dump_syn_bin, "wb");
         if (!dfp || fwrite(dump_syn_buf, 1, total_win_slots * (size_t)W6_M, dfp) != total_win_slots * (size_t)W6_M) {
             if (dfp) fclose(dfp);
             free(dump_syn_buf);
             free(ext_prior_buf);
+            free(ext_prior_u8);
             fprintf(stderr, "FATAL: failed writing syn bin %s\n", dump_syn_bin);
             return 2;
         }
@@ -1096,14 +1221,7 @@ int main(int argc, char **argv) {
     }
     free(dump_syn_buf);
     free(ext_prior_buf);
-    int total_rounds = total_streams * r_stream;
-    double us_per_round = elapsed_us / (double)total_rounds;
-    double p_l_cyc = ((double)stream_log_errs / (double)total_streams) / (double)r_stream;
-    const char *tag = USE_QEC_FP16 ? "V46_TRI_FP16_R" : "V46_TRI_FP32_R";
-    printf("%s%d[thr=%d hal=%s isa=0x%x osd_cs=%d beta=%.2f]: p=%.4f streams=%d rounds=%d syn_viol=%d t1_16way=%d t2_relay=%d t3_osd=%d log_err=%d (pL_cyc=%.3e) latency=%.3fus/round\n",
-           tag, r_stream, n_threads, backend, isa, osd_cs_lambda, prior_beta, p_phys, total_streams, total_rounds, syn_viol,
-           t1_wins, t2_relay, t3_osd, stream_log_errs, p_l_cyc, us_per_round);
-    if (syn_viol != 0) return 1;
-    if (stream_log_errs != 0 && !allow_log_err) return 1;
-    return 0;
+    free(ext_prior_u8);
+    return rc;
 }
+#endif

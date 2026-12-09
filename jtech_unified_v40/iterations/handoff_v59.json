@@ -1,0 +1,4411 @@
+{
+  "schema": "grokbot.handoff.v1",
+  "version": "v59_apex_projection",
+  "timestamp_utc": "2026-12-09T06:21:40.938777+00:00",
+  "source_host": "Zenbook A14 UX3407QA (Snapdragon X Plus X1P-42-100, Windows 11 ARM64 + WSL2)",
+  "target_host": "WBeast (RTX 5070 sm_120)",
+  "gpu_env_lock": {
+    "CUDA_VISIBLE_DEVICES": "0",
+    "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.80",
+    "single_gpu_psu_guard": true
+  },
+  "anf_selection_guard": {
+    "rule": "strict_zero_truncation_error_only",
+    "max_abs_trunc_err_allowed": 0
+  },
+  "ready_commands": {
+    "wbeast_train_dfthc": "CUDA_VISIBLE_DEVICES=0 XLA_PYTHON_CLIENT_MEM_FRACTION=0.80 python3 qcc_apex/train_dfthc_kink_anf_rtx5070.py --data-dir $FEMOCO_DATA_DIR --target-brot 7 --target-r 52 --target-b 44 --target-c 44 --steps 6000 --lr 2e-3 --word-descent --out-npz qcc_apex/artifacts/dfthcsos_kink_b7_r52.npz",
+    "wbeast_compile_loaders": "python3 qcc_apex/dfthcsos_15loader_hybrid_v57.py --npz qcc_apex/artifacts/dfthcsos_kink_b7_r52.npz --brot 7 --w-pack 5 --out-dir qcc_apex/artifacts/dfthcsos_loaders",
+    "zenbook_verify_all": "powershell -ExecutionPolicy Bypass -File qualify_zenbook.ps1 -IterTag v59_apex_projection -Backend hybrid -QecBin v46",
+    "master_cli_verify_kmx": "python jtech_master.py verify-kmx"
+  },
+  "verified_metrics": {
+    "history_latest": {
+      "iteration": "v59_apex_projection",
+      "timestamp_utc": "2026-12-09T06:21:36Z",
+      "host_os": "Windows_ARM64",
+      "backend": "hybrid",
+      "elapsed_s": 5.19,
+      "track_a_btc": {
+        "status": "PASS",
+        "backend": "zenbook_hybrid_cpu_opencl",
+        "genesis_exact": true,
+        "odd_tail37_exact": true,
+        "stratum_shares_accepted": 17,
+        "stratum_shares_rejected": 0,
+        "best_share_zero_bits": 21,
+        "mh_s_1t": 18.86,
+        "mh_s_mt": 189.76,
+        "threads": 8
+      },
+      "track_b_sha256": {
+        "status": "PASS",
+        "telemetry_beam_lines": [
+          "V34_TELEMETRY_BEAM_T1_SIGMA1_CH [thr=8]: tests=500 (32/32 BLIND) | Beam-2=456 (91.20%) | Beam-4=481 (96.20%) | avg=0.057ms/inst",
+          "V34_TELEMETRY_BEAM_T2_SIGMA0_MAJ[thr=8]: tests=500 (32/32 BLIND) | Beam-2=458 (91.60%) | Beam-4=488 (97.60%) | avg=0.049ms/inst"
+        ],
+        "t1_beam4_pct": 96.2,
+        "t2_beam4_pct": 97.6,
+        "v37_64bit_pct": 90.4,
+        "v40_r25_bubble_pct": 100.0
+      },
+      "track_c_ftqc": {
+        "status": "PASS",
+        "certified_kmx_count": 44,
+        "kmx_verified_count": 44,
+        "kmx_hmr_phase_errs": 0,
+        "r12_bin": "gross_w6_tri_v46_bin",
+        "w6_stream_r100_p002": "V29_W6_ROUGH_STREAM100[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01]: p=0.0020 streams=256 rounds=25600 syn_viol=0 t1_16way=22094 t2_relay=545 t3_osd=1681 log_err=0 (pL_cyc=0.000e+00) latency=117.302us/round",
+        "w6_r12_p001": "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14013 t2_relay=64 t3_osd=259 log_err=0 (pL_cyc=0.000e+00) latency=11.848us/round",
+        "w6_r12_p002": "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13067 t2_relay=366 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=33.561us/round",
+        "r100_p002_us_round": 117.302,
+        "r12_p001_us_round": 11.848,
+        "r12_p002_us_round": 33.561
+      }
+    },
+    "kmx_44_audit": {
+      "n_files": 44,
+      "total_elapsed_ms": 255.103,
+      "kernels": [
+        {
+          "file": "aes128_grover_oracle_1534q_14526t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1534,
+          "active_qubits": 1534,
+          "n_cbits": 4126,
+          "tag_q": 1534,
+          "tag_t": 14526,
+          "gates": {
+            "x": 1988,
+            "cx": 144680,
+            "ccx": 14526,
+            "cswap": 0,
+            "t_3q": 14526,
+            "hmr": 4126,
+            "cz_if": 18526,
+            "cz": 1,
+            "z_if": 8400,
+            "z_pow": 0,
+            "r": 0,
+            "total": 192247
+          },
+          "depth": 47259,
+          "ccx_depth": 8526,
+          "t_textbook": 101682,
+          "t_hmr_lb": 89304,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 128,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 37.854
+        },
+        {
+          "file": "aes128_r1_parallel_1568q_14526t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1568,
+          "active_qubits": 1568,
+          "n_cbits": 4126,
+          "tag_q": 1568,
+          "tag_t": 14526,
+          "gates": {
+            "x": 1988,
+            "cx": 144680,
+            "ccx": 14526,
+            "cswap": 0,
+            "t_3q": 14526,
+            "hmr": 4126,
+            "cz_if": 18526,
+            "cz": 1,
+            "z_if": 8400,
+            "z_pow": 0,
+            "r": 0,
+            "total": 192247
+          },
+          "depth": 6694,
+          "ccx_depth": 846,
+          "t_textbook": 101682,
+          "t_hmr_lb": 89304,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 128,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 48.914
+        },
+        {
+          "file": "aes128_r2_bp32_lockstep_3776q_23294t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 3776,
+          "active_qubits": 3776,
+          "n_cbits": 23294,
+          "tag_q": 3776,
+          "tag_t": 23294,
+          "gates": {
+            "x": 3642,
+            "cx": 1224560,
+            "ccx": 23294,
+            "cswap": 0,
+            "t_3q": 23294,
+            "hmr": 23294,
+            "cz_if": 23294,
+            "cz": 1,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1298085
+          },
+          "depth": 48344,
+          "ccx_depth": 1287,
+          "t_textbook": 163058,
+          "t_hmr_lb": 93176,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 128,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 237.515
+        },
+        {
+          "file": "aes128_r2_lockstep_3008q_26174t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 3008,
+          "active_qubits": 3008,
+          "n_cbits": 7454,
+          "tag_q": 3008,
+          "tag_t": 26174,
+          "gates": {
+            "x": 3642,
+            "cx": 264800,
+            "ccx": 26174,
+            "cswap": 0,
+            "t_3q": 26174,
+            "hmr": 7454,
+            "cz_if": 33374,
+            "cz": 1,
+            "z_if": 15120,
+            "z_pow": 0,
+            "r": 0,
+            "total": 350565
+          },
+          "depth": 7095,
+          "ccx_depth": 889,
+          "t_textbook": 183218,
+          "t_hmr_lb": 160856,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 128,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 63.846
+        },
+        {
+          "file": "aes192_cat3_parallel_1888q_16254t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1888,
+          "active_qubits": 1888,
+          "n_cbits": 4606,
+          "tag_q": 1888,
+          "tag_t": 16254,
+          "gates": {
+            "x": 2190,
+            "cx": 165416,
+            "ccx": 16254,
+            "cswap": 0,
+            "t_3q": 16254,
+            "hmr": 4606,
+            "cz_if": 20734,
+            "cz": 1,
+            "z_if": 9408,
+            "z_pow": 0,
+            "r": 0,
+            "total": 218609
+          },
+          "depth": 9095,
+          "ccx_depth": 846,
+          "t_textbook": 113778,
+          "t_hmr_lb": 99960,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 192,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 37.919
+        },
+        {
+          "file": "aes256_cat5_parallel_2208q_19998t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 2208,
+          "active_qubits": 2208,
+          "n_cbits": 5646,
+          "tag_q": 2208,
+          "tag_t": 19998,
+          "gates": {
+            "x": 2608,
+            "cx": 201296,
+            "ccx": 19998,
+            "cswap": 0,
+            "t_3q": 19998,
+            "hmr": 5646,
+            "cz_if": 25518,
+            "cz": 1,
+            "z_if": 11592,
+            "z_pow": 0,
+            "r": 0,
+            "total": 266659
+          },
+          "depth": 9086,
+          "ccx_depth": 1140,
+          "t_textbook": 139986,
+          "t_hmr_lb": 123048,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "key",
+              "width": 256,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 45.482
+        },
+        {
+          "file": "aes_sbox_32t_50q_bp_hmr_and.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 50,
+          "active_qubits": 50,
+          "n_cbits": 32,
+          "tag_q": 50,
+          "tag_t": 32,
+          "gates": {
+            "x": 4,
+            "cx": 932,
+            "ccx": 32,
+            "cswap": 0,
+            "t_3q": 32,
+            "hmr": 32,
+            "cz_if": 32,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1032
+          },
+          "depth": 682,
+          "ccx_depth": 32,
+          "t_textbook": 224,
+          "t_hmr_lb": 128,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 8,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.282
+        },
+        {
+          "file": "aes_sbox_36t_26q_hmr_quad.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 26,
+          "active_qubits": 26,
+          "n_cbits": 10,
+          "tag_q": 26,
+          "tag_t": 36,
+          "gates": {
+            "x": 4,
+            "cx": 277,
+            "ccx": 36,
+            "cswap": 0,
+            "t_3q": 36,
+            "hmr": 10,
+            "cz_if": 46,
+            "cz": 0,
+            "z_if": 21,
+            "z_pow": 0,
+            "r": 0,
+            "total": 394
+          },
+          "depth": 191,
+          "ccx_depth": 21,
+          "t_textbook": 252,
+          "t_hmr_lb": 222,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 8,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.148
+        },
+        {
+          "file": "auto_hmr_pass_demo_24q_13t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 24,
+          "active_qubits": 24,
+          "n_cbits": 8,
+          "tag_q": 24,
+          "tag_t": 13,
+          "gates": {
+            "x": 0,
+            "cx": 54,
+            "ccx": 13,
+            "cswap": 0,
+            "t_3q": 13,
+            "hmr": 8,
+            "cz_if": 34,
+            "cz": 0,
+            "z_if": 4,
+            "z_pow": 0,
+            "r": 0,
+            "total": 113
+          },
+          "depth": 53,
+          "ccx_depth": 8,
+          "t_textbook": 91,
+          "t_hmr_lb": 67,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "c",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 4,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.095
+        },
+        {
+          "file": "chem_df_givens_anf_36q_18t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 36,
+          "active_qubits": 36,
+          "n_cbits": 18,
+          "tag_q": 36,
+          "tag_t": 18,
+          "gates": {
+            "x": 4,
+            "cx": 120,
+            "ccx": 18,
+            "cswap": 0,
+            "t_3q": 18,
+            "hmr": 18,
+            "cz_if": 18,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 178
+          },
+          "depth": 50,
+          "ccx_depth": 11,
+          "t_textbook": 126,
+          "t_hmr_lb": 72,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "idx",
+              "width": 10,
+              "is_output": false
+            },
+            {
+              "name": "ang",
+              "width": 8,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.093
+        },
+        {
+          "file": "csa_4op_32bit_319q_124t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 319,
+          "active_qubits": 319,
+          "n_cbits": 124,
+          "tag_q": 319,
+          "tag_t": 124,
+          "gates": {
+            "x": 64,
+            "cx": 1092,
+            "ccx": 124,
+            "cswap": 0,
+            "t_3q": 124,
+            "hmr": 124,
+            "cz_if": 248,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1652
+          },
+          "depth": 507,
+          "ccx_depth": 4,
+          "t_textbook": 868,
+          "t_hmr_lb": 496,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 32,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 32,
+              "is_output": false
+            },
+            {
+              "name": "c",
+              "width": 32,
+              "is_output": false
+            },
+            {
+              "name": "d",
+              "width": 32,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 32,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.382
+        },
+        {
+          "file": "ecc_gf256_shor_ctrl_add_51q_276t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 51,
+          "active_qubits": 51,
+          "n_cbits": 56,
+          "tag_q": 51,
+          "tag_t": 276,
+          "gates": {
+            "x": 6,
+            "cx": 1240,
+            "ccx": 276,
+            "cswap": 0,
+            "t_3q": 276,
+            "hmr": 56,
+            "cz_if": 468,
+            "cz": 0,
+            "z_if": 84,
+            "z_pow": 0,
+            "r": 0,
+            "total": 2130
+          },
+          "depth": 994,
+          "ccx_depth": 117,
+          "t_textbook": 1932,
+          "t_hmr_lb": 1764,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 5,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "c",
+              "width": 1,
+              "is_output": false
+            },
+            {
+              "name": "x2",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "y2",
+              "width": 8,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.43
+        },
+        {
+          "file": "ecc_gf256_universal_ctrl_add_67q_158t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 67,
+          "active_qubits": 67,
+          "n_cbits": 36,
+          "tag_q": 67,
+          "tag_t": 158,
+          "gates": {
+            "x": 4,
+            "cx": 699,
+            "ccx": 158,
+            "cswap": 0,
+            "t_3q": 158,
+            "hmr": 36,
+            "cz_if": 376,
+            "cz": 0,
+            "z_if": 42,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1315
+          },
+          "depth": 587,
+          "ccx_depth": 65,
+          "t_textbook": 1106,
+          "t_hmr_lb": 998,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "c",
+              "width": 1,
+              "is_output": false
+            },
+            {
+              "name": "x2",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "y2",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "ox",
+              "width": 8,
+              "is_output": true
+            },
+            {
+              "name": "oy",
+              "width": 8,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.517
+        },
+        {
+          "file": "ecc_gf4096_universal_ctrl_add_104q_282t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 104,
+          "active_qubits": 104,
+          "n_cbits": 294,
+          "tag_q": 104,
+          "tag_t": 282,
+          "gates": {
+            "x": 8,
+            "cx": 2247,
+            "ccx": 282,
+            "cswap": 0,
+            "t_3q": 282,
+            "hmr": 294,
+            "cz_if": 984,
+            "cz": 0,
+            "z_if": 68,
+            "z_pow": 0,
+            "r": 0,
+            "total": 3883
+          },
+          "depth": 2096,
+          "ccx_depth": 217,
+          "t_textbook": 1974,
+          "t_hmr_lb": 1128,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "c",
+              "width": 1,
+              "is_output": false
+            },
+            {
+              "name": "x2",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "y2",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "ox",
+              "width": 12,
+              "is_output": true
+            },
+            {
+              "name": "oy",
+              "width": 12,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.983
+        },
+        {
+          "file": "keccak_f1600_round_3520q_1600t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 3520,
+          "active_qubits": 3520,
+          "n_cbits": 0,
+          "tag_q": 3520,
+          "tag_t": 1600,
+          "gates": {
+            "x": 1,
+            "cx": 12800,
+            "ccx": 1600,
+            "cswap": 0,
+            "t_3q": 1600,
+            "hmr": 0,
+            "cz_if": 0,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 14401
+          },
+          "depth": 50,
+          "ccx_depth": 5,
+          "t_textbook": 11200,
+          "t_hmr_lb": 11200,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "in",
+              "width": 1600,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 1600,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 3.757
+        },
+        {
+          "file": "keccak_f200_r2_800q_400t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 800,
+          "active_qubits": 800,
+          "n_cbits": 0,
+          "tag_q": 800,
+          "tag_t": 400,
+          "gates": {
+            "x": 3,
+            "cx": 9600,
+            "ccx": 400,
+            "cswap": 0,
+            "t_3q": 400,
+            "hmr": 0,
+            "cz_if": 0,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 10003
+          },
+          "depth": 153,
+          "ccx_depth": 10,
+          "t_textbook": 2800,
+          "t_hmr_lb": 2800,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "in",
+              "width": 200,
+              "is_output": false
+            },
+            {
+              "name": "mid_out",
+              "width": 400,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 1.635
+        },
+        {
+          "file": "keccak_f200_round_600q_200t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 600,
+          "active_qubits": 600,
+          "n_cbits": 0,
+          "tag_q": 600,
+          "tag_t": 200,
+          "gates": {
+            "x": 401,
+            "cx": 4800,
+            "ccx": 200,
+            "cswap": 0,
+            "t_3q": 200,
+            "hmr": 0,
+            "cz_if": 0,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 5401
+          },
+          "depth": 92,
+          "ccx_depth": 5,
+          "t_textbook": 1400,
+          "t_hmr_lb": 1400,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "in",
+              "width": 200,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 200,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 4.602
+        },
+        {
+          "file": "mlkem_mod3329_add_75q_72t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 75,
+          "active_qubits": 75,
+          "n_cbits": 71,
+          "tag_q": 75,
+          "tag_t": 72,
+          "gates": {
+            "x": 54,
+            "cx": 503,
+            "ccx": 72,
+            "cswap": 0,
+            "t_3q": 72,
+            "hmr": 71,
+            "cz_if": 71,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 771
+          },
+          "depth": 571,
+          "ccx_depth": 6,
+          "t_textbook": 504,
+          "t_hmr_lb": 291,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 12,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.261
+        },
+        {
+          "file": "mlkem_ntt_butterfly_87q_120t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 87,
+          "active_qubits": 87,
+          "n_cbits": 119,
+          "tag_q": 87,
+          "tag_t": 120,
+          "gates": {
+            "x": 80,
+            "cx": 893,
+            "ccx": 120,
+            "cswap": 0,
+            "t_3q": 120,
+            "hmr": 119,
+            "cz_if": 119,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1331
+          },
+          "depth": 955,
+          "ccx_depth": 10,
+          "t_textbook": 840,
+          "t_hmr_lb": 483,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "u",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "v",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "o_add",
+              "width": 12,
+              "is_output": true
+            },
+            {
+              "name": "o_sub",
+              "width": 12,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.633
+        },
+        {
+          "file": "prime_fp251_mod_mul_79q_624t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 79,
+          "active_qubits": 79,
+          "n_cbits": 848,
+          "tag_q": 79,
+          "tag_t": 624,
+          "gates": {
+            "x": 512,
+            "cx": 4480,
+            "ccx": 864,
+            "cswap": 0,
+            "t_3q": 864,
+            "hmr": 848,
+            "cz_if": 848,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 7552
+          },
+          "depth": 5764,
+          "ccx_depth": 169,
+          "t_textbook": 6048,
+          "t_hmr_lb": 3504,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 8,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 1.219
+        },
+        {
+          "file": "prime_m31_mod_add_190q_186t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 189,
+          "active_qubits": 189,
+          "n_cbits": 185,
+          "tag_q": 190,
+          "tag_t": 186,
+          "gates": {
+            "x": 130,
+            "cx": 1320,
+            "ccx": 186,
+            "cswap": 0,
+            "t_3q": 186,
+            "hmr": 185,
+            "cz_if": 185,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 2006
+          },
+          "depth": 1510,
+          "ccx_depth": 6,
+          "t_textbook": 1302,
+          "t_hmr_lb": 747,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 31,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 31,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 31,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.369
+        },
+        {
+          "file": "qcg_v3_interior_4stage_20q_26t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 20,
+          "active_qubits": 20,
+          "n_cbits": 16,
+          "tag_q": 20,
+          "tag_t": 26,
+          "gates": {
+            "x": 0,
+            "cx": 112,
+            "ccx": 26,
+            "cswap": 0,
+            "t_3q": 26,
+            "hmr": 16,
+            "cz_if": 72,
+            "cz": 0,
+            "z_if": 4,
+            "z_pow": 0,
+            "r": 0,
+            "total": 230
+          },
+          "depth": 101,
+          "ccx_depth": 16,
+          "t_textbook": 182,
+          "t_hmr_lb": 134,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "c",
+              "width": 4,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 4,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.111
+        },
+        {
+          "file": "secp256k1_ctrl_mod_add_1796q_1792t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1796,
+          "active_qubits": 1796,
+          "n_cbits": 1791,
+          "tag_q": 1796,
+          "tag_t": 1792,
+          "gates": {
+            "x": 1030,
+            "cx": 10995,
+            "ccx": 1792,
+            "cswap": 0,
+            "t_3q": 1792,
+            "hmr": 1791,
+            "cz_if": 1791,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 17399
+          },
+          "depth": 12787,
+          "ccx_depth": 256,
+          "t_textbook": 12544,
+          "t_hmr_lb": 7171,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "ctrl",
+              "width": 1,
+              "is_output": false
+            },
+            {
+              "name": "a",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 256,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 4.978
+        },
+        {
+          "file": "secp256k1_mod_add_1539q_1536t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1539,
+          "active_qubits": 1539,
+          "n_cbits": 1535,
+          "tag_q": 1539,
+          "tag_t": 1536,
+          "gates": {
+            "x": 1030,
+            "cx": 10995,
+            "ccx": 1536,
+            "cswap": 0,
+            "t_3q": 1536,
+            "hmr": 1535,
+            "cz_if": 1535,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 16631
+          },
+          "depth": 12529,
+          "ccx_depth": 6,
+          "t_textbook": 10752,
+          "t_hmr_lb": 6147,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 256,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 3.426
+        },
+        {
+          "file": "secp256k1_mod_double_1283q_1024t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1283,
+          "active_qubits": 1283,
+          "n_cbits": 1024,
+          "tag_q": 1283,
+          "tag_t": 1024,
+          "gates": {
+            "x": 516,
+            "cx": 7418,
+            "ccx": 1024,
+            "cswap": 0,
+            "t_3q": 1024,
+            "hmr": 1024,
+            "cz_if": 1024,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 11006
+          },
+          "depth": 8437,
+          "ccx_depth": 4,
+          "t_textbook": 7168,
+          "t_hmr_lb": 4096,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 256,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 4.21
+        },
+        {
+          "file": "secp256k1_mod_sub_1539q_1024t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1539,
+          "active_qubits": 1539,
+          "n_cbits": 1024,
+          "tag_q": 1539,
+          "tag_t": 1024,
+          "gates": {
+            "x": 514,
+            "cx": 8442,
+            "ccx": 1024,
+            "cswap": 0,
+            "t_3q": 1024,
+            "hmr": 1024,
+            "cz_if": 1024,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 12028
+          },
+          "depth": 8438,
+          "ccx_depth": 4,
+          "t_textbook": 7168,
+          "t_hmr_lb": 4096,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 256,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 256,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 2.374
+        },
+        {
+          "file": "sha256_full64_831q_22696t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 831,
+          "active_qubits": 831,
+          "n_cbits": 22696,
+          "tag_q": 831,
+          "tag_t": 22696,
+          "gates": {
+            "x": 2394,
+            "cx": 167944,
+            "ccx": 22696,
+            "cswap": 0,
+            "t_3q": 22696,
+            "hmr": 22696,
+            "cz_if": 28840,
+            "cz": 0,
+            "z_if": 2048,
+            "z_pow": 0,
+            "r": 0,
+            "total": 246618
+          },
+          "depth": 148679,
+          "ccx_depth": 728,
+          "t_textbook": 158872,
+          "t_hmr_lb": 90784,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "msg_w",
+              "width": 512,
+              "is_output": false
+            },
+            {
+              "name": "digest_h",
+              "width": 256,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 43.09
+        },
+        {
+          "file": "sha256_full64_csa_grover_1023q_45646t.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 1023,
+          "active_qubits": 1023,
+          "n_cbits": 45646,
+          "tag_q": 1023,
+          "tag_t": 45646,
+          "gates": {
+            "x": 31660,
+            "cx": 393616,
+            "ccx": 45646,
+            "cswap": 0,
+            "t_3q": 45646,
+            "hmr": 45646,
+            "cz_if": 79758,
+            "cz": 1,
+            "z_if": 4096,
+            "z_pow": 0,
+            "r": 0,
+            "total": 600423
+          },
+          "depth": 211579,
+          "ccx_depth": 1022,
+          "t_textbook": 319522,
+          "t_hmr_lb": 182584,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "msg_w",
+              "width": 512,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 111.631
+        },
+        {
+          "file": "sha256_inv_round_351q_281t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 351,
+          "active_qubits": 351,
+          "n_cbits": 281,
+          "tag_q": 351,
+          "tag_t": 281,
+          "gates": {
+            "x": 414,
+            "cx": 1921,
+            "ccx": 281,
+            "cswap": 0,
+            "t_3q": 281,
+            "hmr": 281,
+            "cz_if": 377,
+            "cz": 0,
+            "z_if": 32,
+            "z_pow": 0,
+            "r": 0,
+            "total": 3306
+          },
+          "depth": 1734,
+          "ccx_depth": 8,
+          "t_textbook": 1967,
+          "t_hmr_lb": 1124,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "state_w",
+              "width": 288,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.783
+        },
+        {
+          "file": "sha256_r4_831q_1124t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 831,
+          "active_qubits": 831,
+          "n_cbits": 1124,
+          "tag_q": 831,
+          "tag_t": 1124,
+          "gates": {
+            "x": 270,
+            "cx": 7684,
+            "ccx": 1124,
+            "cswap": 0,
+            "t_3q": 1124,
+            "hmr": 1124,
+            "cz_if": 1508,
+            "cz": 0,
+            "z_if": 128,
+            "z_pow": 0,
+            "r": 0,
+            "total": 11838
+          },
+          "depth": 6954,
+          "ccx_depth": 36,
+          "t_textbook": 7868,
+          "t_hmr_lb": 4496,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "msg_w",
+              "width": 512,
+              "is_output": false
+            },
+            {
+              "name": "state_h",
+              "width": 256,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 3.442
+        },
+        {
+          "file": "sha256_round_351q_281t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 351,
+          "active_qubits": 351,
+          "n_cbits": 281,
+          "tag_q": 351,
+          "tag_t": 281,
+          "gates": {
+            "x": 26,
+            "cx": 1921,
+            "ccx": 281,
+            "cswap": 0,
+            "t_3q": 281,
+            "hmr": 281,
+            "cz_if": 377,
+            "cz": 0,
+            "z_if": 32,
+            "z_pow": 0,
+            "r": 0,
+            "total": 2918
+          },
+          "depth": 1742,
+          "ccx_depth": 9,
+          "t_textbook": 1967,
+          "t_hmr_lb": 1124,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "state_w",
+              "width": 288,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.714
+        },
+        {
+          "file": "wpms_daemon_gf8_certified.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 11,
+          "active_qubits": 11,
+          "n_cbits": 3,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 0,
+            "cx": 44,
+            "ccx": 6,
+            "cswap": 0,
+            "t_3q": 6,
+            "hmr": 3,
+            "cz_if": 12,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 65
+          },
+          "depth": 38,
+          "ccx_depth": 6,
+          "t_textbook": 42,
+          "t_hmr_lb": 33,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": true,
+          "gf2_k": 3,
+          "gf2_pairs": 64,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 3,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 3,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.143
+        },
+        {
+          "file": "wpms_gf8_rank6_11q_6t_hmr.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 11,
+          "active_qubits": 11,
+          "n_cbits": 3,
+          "tag_q": 11,
+          "tag_t": 6,
+          "gates": {
+            "x": 0,
+            "cx": 44,
+            "ccx": 6,
+            "cswap": 0,
+            "t_3q": 6,
+            "hmr": 3,
+            "cz_if": 12,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 65
+          },
+          "depth": 38,
+          "ccx_depth": 6,
+          "t_textbook": 42,
+          "t_hmr_lb": 33,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": true,
+          "gf2_k": 3,
+          "gf2_pairs": 64,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 3,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 3,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.14
+        },
+        {
+          "file": "angle_k_packed_w4_8b_v41.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 118,
+          "active_qubits": 118,
+          "n_cbits": 3972,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 7948,
+            "cx": 131016,
+            "ccx": 3972,
+            "cswap": 64,
+            "t_3q": 4036,
+            "hmr": 3972,
+            "cz_if": 3972,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 150944
+          },
+          "depth": 142911,
+          "ccx_depth": 3972,
+          "t_textbook": 28252,
+          "t_hmr_lb": 16336,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "selection",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "word_0",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "word_1",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "word_2",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "word_3",
+              "width": 8,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 27.001
+        },
+        {
+          "file": "angle_k_packed_w5_7b_v57.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 127,
+          "active_qubits": 127,
+          "n_cbits": 2370,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 4744,
+            "cx": 85463,
+            "ccx": 2370,
+            "cswap": 70,
+            "t_3q": 2440,
+            "hmr": 2370,
+            "cz_if": 2370,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 97387
+          },
+          "depth": 92552,
+          "ccx_depth": 2370,
+          "t_textbook": 17080,
+          "t_hmr_lb": 9970,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "selection",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "word_0",
+              "width": 7,
+              "is_output": false
+            },
+            {
+              "name": "word_1",
+              "width": 7,
+              "is_output": false
+            },
+            {
+              "name": "word_2",
+              "width": 7,
+              "is_output": false
+            },
+            {
+              "name": "word_3",
+              "width": 7,
+              "is_output": false
+            },
+            {
+              "name": "word_4",
+              "width": 7,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 17.309
+        },
+        {
+          "file": "angle_k_spectral_anf_v43.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 22,
+          "active_qubits": 22,
+          "n_cbits": 219,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 3,
+            "cx": 662,
+            "ccx": 219,
+            "cswap": 0,
+            "t_3q": 219,
+            "hmr": 219,
+            "cz_if": 219,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1322
+          },
+          "depth": 1289,
+          "ccx_depth": 219,
+          "t_textbook": 1533,
+          "t_hmr_lb": 876,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "selection",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "word_0",
+              "width": 8,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.289
+        },
+        {
+          "file": "angle_k_spectral_anf_v59.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 23,
+          "active_qubits": 23,
+          "n_cbits": 137,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 3,
+            "cx": 863,
+            "ccx": 137,
+            "cswap": 0,
+            "t_3q": 137,
+            "hmr": 137,
+            "cz_if": 137,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1277
+          },
+          "depth": 1073,
+          "ccx_depth": 137,
+          "t_textbook": 959,
+          "t_hmr_lb": 548,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "selection",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "word_0",
+              "width": 8,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.274
+        },
+        {
+          "file": "gf12_inv_66t_43q.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 43,
+          "active_qubits": 43,
+          "n_cbits": 84,
+          "tag_q": 43,
+          "tag_t": 66,
+          "gates": {
+            "x": 0,
+            "cx": 577,
+            "ccx": 66,
+            "cswap": 0,
+            "t_3q": 66,
+            "hmr": 84,
+            "cz_if": 177,
+            "cz": 0,
+            "z_if": 34,
+            "z_pow": 0,
+            "r": 0,
+            "total": 938
+          },
+          "depth": 607,
+          "ccx_depth": 66,
+          "t_textbook": 462,
+          "t_hmr_lb": 264,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 12,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.273
+        },
+        {
+          "file": "gf12_mul_42t_0t_uncomp_37q.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 37,
+          "active_qubits": 37,
+          "n_cbits": 54,
+          "tag_q": 37,
+          "tag_t": 0,
+          "gates": {
+            "x": 0,
+            "cx": 626,
+            "ccx": 42,
+            "cswap": 0,
+            "t_3q": 42,
+            "hmr": 54,
+            "cz_if": 306,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1028
+          },
+          "depth": 656,
+          "ccx_depth": 42,
+          "t_textbook": 294,
+          "t_hmr_lb": 168,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 12,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 0.369
+        },
+        {
+          "file": "gf12_mul_f4tower_r42_v59.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 37,
+          "active_qubits": 37,
+          "n_cbits": 42,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 0,
+            "cx": 1022,
+            "ccx": 42,
+            "cswap": 0,
+            "t_3q": 42,
+            "hmr": 42,
+            "cz_if": 42,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 1148
+          },
+          "depth": 702,
+          "ccx_depth": 42,
+          "t_textbook": 294,
+          "t_hmr_lb": 168,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 12,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 12,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.411
+        },
+        {
+          "file": "gf8_mul_r24_v59.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 25,
+          "active_qubits": 25,
+          "n_cbits": 24,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 0,
+            "cx": 384,
+            "ccx": 24,
+            "cswap": 0,
+            "t_3q": 24,
+            "hmr": 24,
+            "cz_if": 24,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 0,
+            "r": 0,
+            "total": 456
+          },
+          "depth": 285,
+          "ccx_depth": 24,
+          "t_textbook": 168,
+          "t_hmr_lb": 96,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "a",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "b",
+              "width": 8,
+              "is_output": false
+            },
+            {
+              "name": "out",
+              "width": 8,
+              "is_output": true
+            }
+          ],
+          "elapsed_ms": 0.227
+        },
+        {
+          "file": "invsqrt_v19_physical_certified.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 114,
+          "active_qubits": 114,
+          "n_cbits": 1552,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 2050,
+            "cx": 18450,
+            "ccx": 2252,
+            "cswap": 428,
+            "t_3q": 2680,
+            "hmr": 1552,
+            "cz_if": 1552,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 36,
+            "r": 0,
+            "total": 26320
+          },
+          "depth": 22056,
+          "ccx_depth": 1831,
+          "t_textbook": 18760,
+          "t_hmr_lb": 14104,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "x",
+              "width": 22,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 6.988
+        },
+        {
+          "file": "invsqrt_v27_ad6_c24_champ.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 89,
+          "active_qubits": 89,
+          "n_cbits": 1364,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 956,
+            "cx": 10709,
+            "ccx": 1378,
+            "cswap": 400,
+            "t_3q": 1778,
+            "hmr": 1364,
+            "cz_if": 4053,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 36,
+            "r": 0,
+            "total": 18896
+          },
+          "depth": 15545,
+          "ccx_depth": 543,
+          "t_textbook": 12446,
+          "t_hmr_lb": 8354,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "x",
+              "width": 22,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 3.292
+        },
+        {
+          "file": "invsqrt_v31_champ.kmx",
+          "syntax_ok": true,
+          "err_msg": "",
+          "n_qubits": 88,
+          "active_qubits": 88,
+          "n_cbits": 1325,
+          "tag_q": -1,
+          "tag_t": -1,
+          "gates": {
+            "x": 956,
+            "cx": 10559,
+            "ccx": 1340,
+            "cswap": 378,
+            "t_3q": 1718,
+            "hmr": 1325,
+            "cz_if": 3969,
+            "cz": 0,
+            "z_if": 0,
+            "z_pow": 36,
+            "r": 0,
+            "total": 18563
+          },
+          "depth": 15208,
+          "ccx_depth": 536,
+          "t_textbook": 12026,
+          "t_hmr_lb": 8051,
+          "batches": 4,
+          "lanes_per_batch": 128,
+          "all_regs_hmr_errs": 0,
+          "all_regs_reuse_errs": 0,
+          "all_regs_dirty_anc": 0,
+          "ran_inputs_only": false,
+          "inputs_only_hmr_errs": 0,
+          "inputs_only_reuse_errs": 0,
+          "inputs_only_dirty_anc": 0,
+          "first_bad_cb": 4294967295,
+          "first_bad_line": 0,
+          "gf2_checked": false,
+          "gf2_k": 0,
+          "gf2_pairs": 0,
+          "gf2_mismatches": 0,
+          "registers": [
+            {
+              "name": "x",
+              "width": 22,
+              "is_output": false
+            }
+          ],
+          "elapsed_ms": 2.97
+        }
+      ]
+    },
+    "gf2_8_best": {
+      "k": 8,
+      "poly": "0x11b",
+      "rank": 24,
+      "verified": true,
+      "elapsed_s": 20.045,
+      "source": "adreno_opencl_v59",
+      "u_rows": [
+        49,
+        240,
+        193,
+        239,
+        80,
+        191,
+        13,
+        230,
+        235,
+        43,
+        166,
+        141,
+        248,
+        224,
+        24,
+        85,
+        120,
+        45,
+        210,
+        220,
+        14,
+        135,
+        164,
+        35
+      ],
+      "v_rows": [
+        49,
+        240,
+        193,
+        239,
+        80,
+        191,
+        13,
+        230,
+        235,
+        43,
+        166,
+        141,
+        248,
+        224,
+        24,
+        85,
+        120,
+        45,
+        210,
+        220,
+        14,
+        135,
+        164,
+        35
+      ],
+      "w_cols": [
+        184,
+        123,
+        195,
+        130,
+        208,
+        82,
+        112,
+        139,
+        251,
+        161,
+        101,
+        196,
+        107,
+        246,
+        157,
+        250,
+        204,
+        54,
+        114,
+        232,
+        154,
+        172,
+        136,
+        36
+      ]
+    },
+    "gf2_12_best": {
+      "k": 12,
+      "poly": "0x1053",
+      "rank": 42,
+      "verified": true,
+      "elapsed_s": 20.105,
+      "source": "adreno_opencl_v59",
+      "u_rows": [
+        1779,
+        1816,
+        3778,
+        491,
+        2097,
+        2522,
+        211,
+        528,
+        686,
+        707,
+        637,
+        190,
+        2285,
+        28,
+        3770,
+        2289,
+        1623,
+        3750,
+        3395,
+        3270,
+        2392,
+        389,
+        1051,
+        1438,
+        77,
+        2374,
+        1814,
+        2315,
+        1883,
+        3664,
+        1073,
+        1554,
+        2728,
+        547,
+        3737,
+        3258,
+        2048,
+        466,
+        604,
+        2514,
+        2652,
+        910
+      ],
+      "v_rows": [
+        1779,
+        1816,
+        3778,
+        491,
+        2097,
+        2522,
+        211,
+        528,
+        686,
+        707,
+        637,
+        190,
+        2285,
+        28,
+        3770,
+        2289,
+        1623,
+        3750,
+        3395,
+        3270,
+        2392,
+        389,
+        1051,
+        1438,
+        77,
+        2374,
+        1814,
+        2315,
+        1883,
+        3664,
+        1073,
+        1554,
+        2728,
+        547,
+        3737,
+        3258,
+        2048,
+        466,
+        604,
+        2514,
+        2652,
+        910
+      ],
+      "w_cols": [
+        3995,
+        3901,
+        101,
+        166,
+        3928,
+        195,
+        3451,
+        2173,
+        1038,
+        1286,
+        3187,
+        264,
+        1721,
+        2894,
+        699,
+        3575,
+        2549,
+        3916,
+        1975,
+        3021,
+        1143,
+        3194,
+        4026,
+        2061,
+        3905,
+        1044,
+        1322,
+        2901,
+        318,
+        3711,
+        2985,
+        1912,
+        1932,
+        3281,
+        244,
+        2909,
+        1987,
+        679,
+        1069,
+        1380,
+        1674,
+        329
+      ]
+    },
+    "dfthc_accel": {
+      "dims": {
+        "R": 52,
+        "B": 44,
+        "A": 2364,
+        "n_cols": 75,
+        "brot": 7
+      },
+      "word_descent": {
+        "xor_before": 577088,
+        "xor_after": 529863,
+        "python_ms": 370.623,
+        "v58_cli_ms": 44.768,
+        "v59_dll_ms": 0.297,
+        "speedup_vs_python": 1249.15,
+        "speedup_vs_v58_cli": 150.89
+      },
+      "anf_audit": {
+        "exact_d3_cols": 3,
+        "col18_perturbed_max_err": 1,
+        "col18_rejected": true,
+        "col0_naive_T": 15,
+        "col0_f2rank_T": 11,
+        "python_ms": 77.471,
+        "v58_cli_ms": 20.803,
+        "v59_dll_ms": 3.648,
+        "speedup_vs_python": 21.23,
+        "speedup_vs_v58_cli": 5.7
+      }
+    },
+    "invsqrt_v31": {
+      "v27_baseline_qc": 179116.9,
+      "results": [
+        {
+          "label": "v31-k5-g7-a6-c24-d0",
+          "Q": 88,
+          "T": 1722,
+          "Z_POW": 33,
+          "C_equiv": 1953.22,
+          "Q_times_C": 171883.35,
+          "speedup": 12.082,
+          "max_rel_log2": -24.256,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": true
+        },
+        {
+          "label": "v31-k5-g7-a6-c24-d1",
+          "Q": 88,
+          "T": 1722,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.743,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-a6-c24-d2",
+          "Q": 88,
+          "T": 1722,
+          "Z_POW": 31,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.107,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-a6-c22-d1",
+          "Q": 86,
+          "T": 1962,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.743,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-a6-c20-d1",
+          "Q": 84,
+          "T": 2012,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.743,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-a7-c23-d1",
+          "Q": 87,
+          "T": 1744,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.625,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-a7-c20-d1",
+          "Q": 84,
+          "T": 2006,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.625,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g8-a7-c23-d1",
+          "Q": 88,
+          "T": 1788,
+          "Z_POW": 32,
+          "C_equiv": Infinity,
+          "Q_times_C": Infinity,
+          "speedup": 0.0,
+          "max_rel_log2": -23.667,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false
+        },
+        {
+          "label": "v31-k5-g7-n27-c24",
+          "Q": 89,
+          "T": 1840,
+          "Z_POW": 33,
+          "C_equiv": 2077.8,
+          "Q_times_C": 184924.2,
+          "speedup": 11.23,
+          "max_rel_log2": -24.09,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": true
+        }
+      ]
+    },
+    "invsqrt_v32": {
+      "c11_64lane_benchmark": {
+        "anf_4096": {
+          "py_ms": 4.7,
+          "c11_64lane_ms": 0.495,
+          "speedup": 9.5
+        },
+        "zpow_28977": {
+          "py_ms": 9.02,
+          "c11_64lane_ms": 0.331,
+          "speedup": 27.3
+        }
+      },
+      "v31_best_qc": 171883.35,
+      "promoted_over_v31": false,
+      "results": [
+        {
+          "arch": "v30_q44_baseline_k6_d2",
+          "Q": 44,
+          "T": 22439,
+          "Z_POW": 1428,
+          "C_equiv": null,
+          "Q_times_C": null,
+          "speedup": 0.0,
+          "err_log2": -21.15,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false,
+          "eval_s": 1.65
+        },
+        {
+          "arch": "v30b_q44_minimax_k7_d2",
+          "Q": 44,
+          "T": 22999,
+          "Z_POW": 915,
+          "C_equiv": null,
+          "Q_times_C": null,
+          "speedup": 0.0,
+          "err_log2": -21.228,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false,
+          "eval_s": 1.95
+        },
+        {
+          "arch": "v30b_q44_minimax_k7_d1",
+          "Q": 44,
+          "T": 25266,
+          "Z_POW": 1007,
+          "C_equiv": null,
+          "Q_times_C": null,
+          "speedup": 0.0,
+          "err_log2": -21.401,
+          "x_ok": true,
+          "anc_ok": true,
+          "passed": false,
+          "eval_s": 2.16
+        }
+      ]
+    },
+    "npu_qec_bridge": {
+      "version": "v59_zero_copy_uint8_npu_qec",
+      "ort_version": "1.32.0",
+      "npu_device": "OrtHardwareDeviceType.NPU",
+      "strict_htp_ep_verified": true,
+      "candidate_beta": 1.0,
+      "recommended_default_beta": 0.0,
+      "sweep_runs": [
+        {
+          "p": 0.001,
+          "n_slots": 1792,
+          "active_windows": 792,
+          "npu_strict_htp_ms": 1.854,
+          "npu_us_per_slot": 1.035,
+          "npu_exact_err": 0,
+          "beta_sweep": [
+            {
+              "beta": 0.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 19.141
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 16.573
+              }
+            },
+            {
+              "beta": 0.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 17.756
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 16.084
+              }
+            },
+            {
+              "beta": 0.5,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1753,
+                "t2_relay": 10,
+                "t3_osd": 29,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 17.05
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1753,
+                "t2_relay": 10,
+                "t3_osd": 29,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 14.144
+              }
+            },
+            {
+              "beta": 0.75,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 16.165
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 16.969
+              }
+            },
+            {
+              "beta": 1.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 17.765
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1752,
+                "t2_relay": 10,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 15.461
+              }
+            },
+            {
+              "beta": 1.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1754,
+                "t2_relay": 8,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 17.361
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.001,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1754,
+                "t2_relay": 8,
+                "t3_osd": 30,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 15.121
+              }
+            }
+          ]
+        },
+        {
+          "p": 0.002,
+          "n_slots": 1792,
+          "active_windows": 1169,
+          "npu_strict_htp_ms": 4.328,
+          "npu_us_per_slot": 2.415,
+          "npu_exact_err": 0,
+          "beta_sweep": [
+            {
+              "beta": 0.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1626,
+                "t2_relay": 41,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 43.041
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1625,
+                "t2_relay": 42,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 39.655
+              }
+            },
+            {
+              "beta": 0.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1624,
+                "t2_relay": 43,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 47.511
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1624,
+                "t2_relay": 43,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 43.033
+              }
+            },
+            {
+              "beta": 0.5,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1626,
+                "t2_relay": 41,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 44.772
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1625,
+                "t2_relay": 42,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 41.665
+              }
+            },
+            {
+              "beta": 0.75,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1630,
+                "t2_relay": 37,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 47.854
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1630,
+                "t2_relay": 37,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 42.951
+              }
+            },
+            {
+              "beta": 1.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1637,
+                "t2_relay": 30,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 41.161
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1637,
+                "t2_relay": 30,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 42.646
+              }
+            },
+            {
+              "beta": 1.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1630,
+                "t2_relay": 37,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 51.414
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.002,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1630,
+                "t2_relay": 37,
+                "t3_osd": 125,
+                "log_err": 0,
+                "pL_cyc": 0.0,
+                "latency_us_per_round": 46.725
+              }
+            }
+          ]
+        },
+        {
+          "p": 0.003,
+          "n_slots": 1792,
+          "active_windows": 1384,
+          "npu_strict_htp_ms": 3.176,
+          "npu_us_per_slot": 1.772,
+          "npu_exact_err": 0,
+          "beta_sweep": [
+            {
+              "beta": 0.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1442,
+                "t2_relay": 115,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 69.312
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1442,
+                "t2_relay": 115,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 68.575
+              }
+            },
+            {
+              "beta": 0.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1452,
+                "t2_relay": 105,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 65.917
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1451,
+                "t2_relay": 106,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 69.876
+              }
+            },
+            {
+              "beta": 0.5,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1453,
+                "t2_relay": 104,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 66.199
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1453,
+                "t2_relay": 104,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 69.734
+              }
+            },
+            {
+              "beta": 0.75,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1465,
+                "t2_relay": 92,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 70.054
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1465,
+                "t2_relay": 92,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 65.368
+              }
+            },
+            {
+              "beta": 1.0,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1460,
+                "t2_relay": 98,
+                "t3_osd": 234,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 63.788
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1460,
+                "t2_relay": 98,
+                "t3_osd": 234,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 62.598
+              }
+            },
+            {
+              "beta": 1.25,
+              "fp32": {
+                "precision": "FP32",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1465,
+                "t2_relay": 92,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 70.324
+              },
+              "fp16": {
+                "precision": "FP16",
+                "r_stream": 12,
+                "p": 0.003,
+                "streams": 256,
+                "rounds": 3072,
+                "syn_viol": 0,
+                "t1_16way": 1465,
+                "t2_relay": 92,
+                "t3_osd": 235,
+                "log_err": 1,
+                "pL_cyc": 0.0003255208333333333,
+                "latency_us_per_round": 70.836
+              }
+            }
+          ]
+        }
+      ],
+      "lock_24576_rounds": [
+        {
+          "p": 0.001,
+          "n_slots": 14336,
+          "npu_ms": 10.402,
+          "npu_exact_err": 0,
+          "beta_0": {
+            "fp32": {
+              "precision": "FP32",
+              "r_stream": 12,
+              "p": 0.001,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 14034,
+              "t2_relay": 53,
+              "t3_osd": 249,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 13.323
+            },
+            "fp16": {
+              "precision": "FP16",
+              "r_stream": 12,
+              "p": 0.001,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 14034,
+              "t2_relay": 53,
+              "t3_osd": 249,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 12.61
+            }
+          },
+          "beta_1.00": {
+            "fp32": {
+              "precision": "FP32",
+              "r_stream": 12,
+              "p": 0.001,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 14040,
+              "t2_relay": 47,
+              "t3_osd": 249,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 11.866
+            },
+            "fp16": {
+              "precision": "FP16",
+              "r_stream": 12,
+              "p": 0.001,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 14040,
+              "t2_relay": 47,
+              "t3_osd": 249,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 11.645
+            }
+          }
+        },
+        {
+          "p": 0.002,
+          "n_slots": 14336,
+          "npu_ms": 23.971,
+          "npu_exact_err": 0,
+          "beta_0": {
+            "fp32": {
+              "precision": "FP32",
+              "r_stream": 12,
+              "p": 0.002,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 13075,
+              "t2_relay": 306,
+              "t3_osd": 955,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 34.861
+            },
+            "fp16": {
+              "precision": "FP16",
+              "r_stream": 12,
+              "p": 0.002,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 13073,
+              "t2_relay": 308,
+              "t3_osd": 955,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 34.969
+            }
+          },
+          "beta_1.00": {
+            "fp32": {
+              "precision": "FP32",
+              "r_stream": 12,
+              "p": 0.002,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 13145,
+              "t2_relay": 238,
+              "t3_osd": 953,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 56.792
+            },
+            "fp16": {
+              "precision": "FP16",
+              "r_stream": 12,
+              "p": 0.002,
+              "streams": 2048,
+              "rounds": 24576,
+              "syn_viol": 0,
+              "t1_16way": 13142,
+              "t2_relay": 241,
+              "t3_osd": 953,
+              "log_err": 0,
+              "pL_cyc": 0.0,
+              "latency_us_per_round": 50.337
+            }
+          }
+        }
+      ]
+    },
+    "zenbook_qualify_vv": {
+      "version": "v59_apex_projection",
+      "host_os": "Windows_ARM64",
+      "free_ram_gb": 5.29,
+      "threads": 8,
+      "backend": "hybrid",
+      "qec_bin": "v46",
+      "r12_memory_curve": [
+        "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14013 t2_relay=64 t3_osd=259 log_err=0 (pL_cyc=0.000e+00) latency=11.705us/round",
+        "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13067 t2_relay=366 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=33.734us/round",
+        "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0030 streams=2048 rounds=24576 syn_viol=0 t1_16way=11606 t2_relay=872 t3_osd=1858 log_err=0 (pL_cyc=0.000e+00) latency=58.166us/round"
+      ],
+      "qcc_tri_hal_certified": [
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf12_mul_42t_0t_uncomp_37q.kmx Q=37/64 ops=1028 T=42 HMR=54 Z_POW=0 depth=42 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.437ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf12_mul_f4tower_r42_v59.kmx Q=37/64 ops=1148 T=42 HMR=42 Z_POW=0 depth=42 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.424ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf8_mul_r24_v59.kmx Q=25/64 ops=456 T=24 HMR=24 Z_POW=0 depth=24 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.196ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf12_inv_66t_43q.kmx Q=43/64 ops=938 T=66 HMR=84 Z_POW=0 depth=66 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.383ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_spectral_anf_v43.kmx Q=22/128 ops=1322 T=219 HMR=219 Z_POW=0 depth=219 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.532ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_spectral_anf_v59.kmx Q=23/128 ops=1277 T=137 HMR=137 Z_POW=0 depth=137 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.492ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_packed_w4_8b_v41.kmx Q=118/128 ops=150944 T=4036 HMR=3972 Z_POW=0 depth=3048 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=50.221ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_packed_w5_7b_v57.kmx Q=127/128 ops=97387 T=2440 HMR=2370 Z_POW=0 depth=1850 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=32.698ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v19_physical_certified.kmx Q=114/128 ops=26320 T=2680 HMR=1552 Z_POW=36 depth=1514 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=8.666ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v27_ad6_c24_champ.kmx Q=89/128 ops=18896 T=1778 HMR=1364 Z_POW=36 depth=1436 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=6.915ms",
+        "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v31_champ.kmx Q=88/128 ops=18563 T=1718 HMR=1325 Z_POW=36 depth=1384 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=6.718ms"
+      ],
+      "dfthc_anf_accel_selftest": "DFTHC_ANF_ACCEL_V59[thr=8 R=52 B=44 A=2364 cols=75 brot=7]:\n  word_descent: xor=577515 -> 529892 (-8.25%) perm=PASS drift=0.000e+00 time=0.74ms\n  anf_audit: exact_d3=3/75 | col0(err=0, naive_T=15, f2rank_T=11) col18_perturbed(err=1, rejected=1) time=5.04ms\n  status=SELFTEST_PASS"
+    }
+  },
+  "sha256_manifest": [
+    {
+      "path": "qcc_apex/compile_invsqrt_full_exact.py",
+      "bytes": 9474,
+      "sha256": "0682ce9af3f722dd06fe030b610ab40b9a3543a1c1fd37e0ab54419b11702171"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v12_cuccaro_packed.py",
+      "bytes": 9255,
+      "sha256": "8eaabd0eea7d1592bc2fb26b38490df2e6355e455e922fdef56a93d6968e2d06"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v13_borrow_guard.py",
+      "bytes": 8544,
+      "sha256": "215baad3fd2593226c53cecbbf5d27445940b97469f99cbc265e8b1ca0ee29d3"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v14_bg_cuccaro.py",
+      "bytes": 5821,
+      "sha256": "aadba97c91f353e6a8a636c150c068f7397fc2bb044f14b469e51e94313d459d"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v2.py",
+      "bytes": 9463,
+      "sha256": "5bb8cabac525af1a1f2464633fc75b1cd227b00fce9a765fa4bb5b7cee6b3a43"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v21_champ.py",
+      "bytes": 9363,
+      "sha256": "d8400c8344348a3ed88f643908d7dcd98bd6a168a759531c31a395500ce93e01"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v22_champ_v43.py",
+      "bytes": 9088,
+      "sha256": "dc341151e7f78d71c9d74a07b8ee16c93d5f5f8a5dba304d8e73a89f8067e97e"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v24_pade_div.py",
+      "bytes": 24645,
+      "sha256": "e48e2094b1647793fdad6c3fa5ed35055e8a08f3de0347d0d482d4524198226c"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v25_inplace_pade.py",
+      "bytes": 19251,
+      "sha256": "6700a85711bcc23468206e0b93be917db2b9f238d52869c2c77003f9c45fe476"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v26_inplace_pade_champ.py",
+      "bytes": 24576,
+      "sha256": "9269b4f6bcb9d011e2babb3db3b3384413b906ab1ec2b8ad911ee4fb14cd723e"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v26b_champ.py",
+      "bytes": 7556,
+      "sha256": "9b5773d7cb8b4d45249ad4ceec655b06525185ace9a12607639bff531594ee6b"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v27_split_carry_pade.py",
+      "bytes": 21060,
+      "sha256": "247e3bf0d42d1108e7469af56bbe8d74c2cf0e58ff745769b27a3cd12c285390"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v29_isqrt_proto.py",
+      "bytes": 9473,
+      "sha256": "7bd077010905f3379e5c9a88d09ad1cbc7dae49692c595f2aeae5f1378be5ed8"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v30_q44_stream.py",
+      "bytes": 12080,
+      "sha256": "1d61f976d5719ed5ba2bc26ee1ad91d8a4e1bb76abe59d70eb926562586ed1f6"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v31_zeromean_pade.py",
+      "bytes": 21804,
+      "sha256": "a2c641526f2b01cfa66182546a7fc377a3785d539eefb86b96056284bf5eb8dc"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v32_sliced_search.py",
+      "bytes": 15315,
+      "sha256": "add5077d5e81d9b0831ea23b588364cfd2f4c186846348447e042a9946cea1de"
+    },
+    {
+      "path": "qcc_apex/compile_invsqrt_v4_hmr_qrom.py",
+      "bytes": 9386,
+      "sha256": "4b510bde56e4518410feeb34d9f1b4974f899a1127b6c2363dbce5a005e571ba"
+    },
+    {
+      "path": "qcc_apex/dfthc_accel_ctypes.py",
+      "bytes": 10960,
+      "sha256": "18f5dc71d97e54254532ac836895adfad7d69342515564a0b55c8a9ad93334d3"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_15loader_hybrid_v57.py",
+      "bytes": 8596,
+      "sha256": "8f50d99b0a6cd717f1f74c3e4cd2c5eb095bd425f21b91048e22e642008416de"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_75angle_hmr_compiler_v41.py",
+      "bytes": 5646,
+      "sha256": "bdadf8048520dfbe341539c86756a031a47c4741c6d6d30c6fb9bc1aeb2405b6"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_hmr_qroam_v37.py",
+      "bytes": 16256,
+      "sha256": "8e1dbbbb908167204b7949628474de5bb185a06cb6f1d0dea617423fb8be14dc"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_qroam_anglek_compiler.py",
+      "bytes": 12756,
+      "sha256": "437f3829b22820335f35b5ac87719a3e237cfef78b4f7ba5a854e21850aad2b2"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_spectral_anf_v43.py",
+      "bytes": 7622,
+      "sha256": "cef5d8b5570c9f6845367e41cc55b95b0019bc3552e21af87b4ede6e34f520b2"
+    },
+    {
+      "path": "qcc_apex/dfthcsos_spectral_anf_v59.py",
+      "bytes": 14069,
+      "sha256": "647d240a70a5d35b0c9ec36731aeabec1854f0c28c53b871a70c1ed1a981e816"
+    },
+    {
+      "path": "qcc_apex/dqi_crt_cyclotomic_chien_v43.py",
+      "bytes": 7259,
+      "sha256": "9aed3b7b9e4c8447ec74f98771a20cd4a3bda31bcd5ef39de7249638b1e62504"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_120t_inverter.py",
+      "bytes": 14185,
+      "sha256": "3271341289f580a40cd803596e94d629ee5814ca78ba0347fda82f0609cd3326"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_132t_tower_inv.py",
+      "bytes": 26888,
+      "sha256": "c46f7d24029525b73f3800d8052e2ea6f9d0074f149d5f28777edca2c34d4362"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_42t_sota.py",
+      "bytes": 15496,
+      "sha256": "4de83916a80ecd60a198076b383424dbecc3ba6ebf19c413ecf09bee9bed944d"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_66t_hmr_inv.py",
+      "bytes": 16080,
+      "sha256": "83bfd2aeacb7cf27abd6a43b62639dbc637f90270c41cc32240a1dfc757ab459"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_66t_schur_v51.py",
+      "bytes": 10407,
+      "sha256": "2aaae39d5fdd7fb1bbc15c98d046a40930ae8bdbef02a1e3d8fd9178f2d4127a"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_75t_hmr_quad_inv.py",
+      "bytes": 15305,
+      "sha256": "b36040c5be191e75ae4ac36f3f31a367a7afd6c4edbfbde65508a06604136a42"
+    },
+    {
+      "path": "qcc_apex/dqi_gf12_full_primitives.py",
+      "bytes": 13672,
+      "sha256": "6f2e34545daafb55c95f9a1ac49a80856590ffa6831d50820016032fa3f2adfa"
+    },
+    {
+      "path": "qcc_apex/dqi_rs4095_schur_kmx_emitter.py",
+      "bytes": 28507,
+      "sha256": "9aa1af314e1b0b017901cc44b4b311011700dbf68033f258db0396cee4f21053"
+    },
+    {
+      "path": "qcc_apex/dqi_rs4095_streaming_bareiss_v40.py",
+      "bytes": 14400,
+      "sha256": "eb4315826c2b9370bf0f558c136f63dd08221d4181cb72c7d4fe12defadb964f"
+    },
+    {
+      "path": "qcc_apex/dqi_rs4095_streaming_bareiss_v53_66t.py",
+      "bytes": 10589,
+      "sha256": "72a7114a902d4ab06c38b929baa673295140127118e6e112ea727266e6827c95"
+    },
+    {
+      "path": "qcc_apex/dqi_schur_883q_poc.py",
+      "bytes": 8649,
+      "sha256": "d925d25eb111f2e7ba3c124756adf98814d6ac333d70b305c09bf5bf36b40c0c"
+    },
+    {
+      "path": "qcc_apex/dqi_tower_montgomery.py",
+      "bytes": 22979,
+      "sha256": "3867b71c9387399593e1cddf04e24109fd0f26dd92965f24b0929be3701cab44"
+    },
+    {
+      "path": "qcc_apex/exp_invsqrt_barrel_norm.py",
+      "bytes": 5778,
+      "sha256": "95119701ea65e0a293ab3f44cd0a31df88e37028f81e4d5cc167fce0bb6501ba"
+    },
+    {
+      "path": "qcc_apex/export_gf2_mul_kmx_v59.py",
+      "bytes": 7161,
+      "sha256": "0b51fce0d0a0983deeb7bb41d513e75aaebc4ea51fdf897e40186617ef7c56d1"
+    },
+    {
+      "path": "qcc_apex/kickmix_lite.py",
+      "bytes": 7324,
+      "sha256": "d834b2d4c7a18da54aa8b933a502842261ce235af0facdcebe344b7750bcf1a9"
+    },
+    {
+      "path": "qcc_apex/kmx_exporter.py",
+      "bytes": 8743,
+      "sha256": "fc3a423b73e8a591af09e60253364a298be4006ffe358686e36ba7f87085fac4"
+    },
+    {
+      "path": "qcc_apex/qcg_topo_compiler.py",
+      "bytes": 8934,
+      "sha256": "4142b3c6e3218a5b27e5605cd643ca1ddd46a6bd90a8347f7a388be8ea7469ae"
+    },
+    {
+      "path": "qcc_apex/qcg_topo_compiler_v2.py",
+      "bytes": 6987,
+      "sha256": "997539b8be8a066b47e6fff6374c9c6c7c33969664b15d11f62238c70ad9a0cd"
+    },
+    {
+      "path": "qcc_apex/train_dfthc_kink_anf_rtx5070.py",
+      "bytes": 21346,
+      "sha256": "512f5cea3316e4d363d968e5511ad76e17f391db76044d3f5d5315199c496e45"
+    },
+    {
+      "path": "qcc_apex/train_dfthc_qat_rtx5070.py",
+      "bytes": 16973,
+      "sha256": "9acf4fb7577ea6fb3bb5311ccfe15eb800b2e74f119519721f4644e96a6a8a19"
+    },
+    {
+      "path": "qcc_apex/kernels/angle_k_packed_w4_8b_v41.kmx",
+      "bytes": 1838442,
+      "sha256": "9575699917a88e991d15b8870e08e81261c4570b891d805ddb8acf58c3208273"
+    },
+    {
+      "path": "qcc_apex/kernels/angle_k_packed_w5_7b_v57.kmx",
+      "bytes": 1195278,
+      "sha256": "0d06a2ce6e1a02593f43c1bc9c5821688cb2b154f7ad32fe293b2412b2914387"
+    },
+    {
+      "path": "qcc_apex/kernels/angle_k_spectral_anf_v43.kmx",
+      "bytes": 17756,
+      "sha256": "f555140faf6227b8b5ff9d01125e84b90bdc3936bd4cb723dbaf107753b2e429"
+    },
+    {
+      "path": "qcc_apex/kernels/angle_k_spectral_anf_v59.kmx",
+      "bytes": 17144,
+      "sha256": "2afbd77261c9c7f60a68ad183215bdc14aa5ad9dbdbfa873d5685e091945578a"
+    },
+    {
+      "path": "qcc_apex/kernels/gf12_inv_66t_43q.kmx",
+      "bytes": 12016,
+      "sha256": "5662ba121ca37491366dc84e28bf13c7bd98ede427b179c507a761083653ed13"
+    },
+    {
+      "path": "qcc_apex/kernels/gf12_mul_42t_0t_uncomp_37q.kmx",
+      "bytes": 13729,
+      "sha256": "f0490e7eb7e47bf3ddcbed788f997444b667797fabf8b0ba120f2278cac658ec"
+    },
+    {
+      "path": "qcc_apex/kernels/gf12_mul_f4tower_r42_v59.kmx",
+      "bytes": 14553,
+      "sha256": "0c8dd490c4599495701384ffcd3d5fad6c3d2f27af211e9b9eba49b75189fbd4"
+    },
+    {
+      "path": "qcc_apex/kernels/gf8_mul_r24_v59.kmx",
+      "bytes": 5971,
+      "sha256": "65208a56d161d0c93a8af87f5eb97d6266a03ff7b44b66af28e2544a41a7ed5b"
+    },
+    {
+      "path": "qcc_apex/kernels/invsqrt_v19_physical_certified.kmx",
+      "bytes": 313832,
+      "sha256": "8e490f8bb985f5c39ef74f3307ac2bf3134ed073698ea4d462938ac0466776f4"
+    },
+    {
+      "path": "qcc_apex/kernels/invsqrt_v27_ad6_c24_champ.kmx",
+      "bytes": 267686,
+      "sha256": "72dd45fac2cef5923365cd8c27dbcb51ef10eb8e3b89f4bf9e6da0cfb90fe6ad"
+    },
+    {
+      "path": "qcc_apex/kernels/invsqrt_v31_champ.kmx",
+      "bytes": 262559,
+      "sha256": "46cfa5fa5bac9007171975103f672a1a27e700f146e5076f47dcb10a70a06be8"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes128_grover_oracle_1534q_14526t.kmx",
+      "bytes": 2888530,
+      "sha256": "bf2be5fe967e80ac701e16e118ff30801a93fe62170e7e970afa1ca3c8c70409"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes128_r1_parallel_1568q_14526t.kmx",
+      "bytes": 2888530,
+      "sha256": "fcc3d13dad017eac5ed220db7a78fb4ae170da0c08adec8eae794c8e7d6a750d"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes128_r2_bp32_lockstep_3776q_23294t.kmx",
+      "bytes": 19371021,
+      "sha256": "69377af44d578d428841324860d872d605100cd54b44e9f0831e20ec39c41051"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes128_r2_lockstep_3008q_26174t.kmx",
+      "bytes": 5459710,
+      "sha256": "8273ae1eaedbcb7278d951306a331dc9e7ead7f9cf8649164733c3581283d7e2"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes192_cat3_parallel_1888q_16254t.kmx",
+      "bytes": 3346714,
+      "sha256": "c2f58fe44a36085997d215b59ffc8c5b61e9be21e4b71182cc921fb23ad2f136"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes256_cat5_parallel_2208q_19998t.kmx",
+      "bytes": 4131756,
+      "sha256": "672ca84be5e7d012289688cd9207eb7dcdb905f33203f1f9c4c992ffa70e5657"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes_sbox_32t_50q_bp_hmr_and.kmx",
+      "bytes": 11646,
+      "sha256": "4dcfe310f5c686715135c16f0f6d822826249de68022810af8ddac13837f42fe"
+    },
+    {
+      "path": "ftqc_stack/kernels/aes_sbox_36t_26q_hmr_quad.kmx",
+      "bytes": 4859,
+      "sha256": "9f13d249e42623a534599af51cfd597b274776ac0a5c2de38b4242dfb9e56480"
+    },
+    {
+      "path": "ftqc_stack/kernels/auto_hmr_pass_demo_24q_13t.kmx",
+      "bytes": 1840,
+      "sha256": "d541f7987ef11458464a9be3f796c11128d672a6e3b98529011952f2dcd05a6c"
+    },
+    {
+      "path": "ftqc_stack/kernels/chem_df_givens_anf_36q_18t.kmx",
+      "bytes": 2547,
+      "sha256": "19e7bd8443cb853a4771cc34b2a3f7a2bdd25d13ff785945b158d50f9a8d5962"
+    },
+    {
+      "path": "ftqc_stack/kernels/csa_4op_32bit_319q_124t_hmr.kmx",
+      "bytes": 27103,
+      "sha256": "2f4f3c43d46f3bc71c918187294067762ef6f78f1f499b68173489e34e1067a6"
+    },
+    {
+      "path": "ftqc_stack/kernels/ecc_gf256_shor_ctrl_add_51q_276t.kmx",
+      "bytes": 27274,
+      "sha256": "23f8140e0d70ab4b57845923c17242eeb3ef6d49fadeb7d0a8e41ca408152913"
+    },
+    {
+      "path": "ftqc_stack/kernels/ecc_gf256_universal_ctrl_add_67q_158t.kmx",
+      "bytes": 18318,
+      "sha256": "37d1f92e0e87eb8776c5bd26ca397d0b56b90607b9a0ef38fa95d601f5630b89"
+    },
+    {
+      "path": "ftqc_stack/kernels/ecc_gf4096_universal_ctrl_add_104q_282t.kmx",
+      "bytes": 53570,
+      "sha256": "95f74985d6ef424b57e684a9265c02e8daabf30cafe9a33abf139d51e36c6171"
+    },
+    {
+      "path": "ftqc_stack/kernels/keccak_f1600_round_3520q_1600t.kmx",
+      "bytes": 304633,
+      "sha256": "00652d5b03fe91c1d7fc31f26bc98ee7aa280acb62511791d96e6958b6224deb"
+    },
+    {
+      "path": "ftqc_stack/kernels/keccak_f200_r2_800q_400t.kmx",
+      "bytes": 146130,
+      "sha256": "73b45e44771b853cab79b485746b339959df7f8e6e4a85dd6878f149fbc91ad1"
+    },
+    {
+      "path": "ftqc_stack/kernels/keccak_f200_round_600q_200t.kmx",
+      "bytes": 77312,
+      "sha256": "7da10f0b059aa0fc9ca052fc1eae80aa5fd4f201bd158a69dd926e35a7a23864"
+    },
+    {
+      "path": "ftqc_stack/kernels/mlkem_mod3329_add_75q_72t_hmr.kmx",
+      "bytes": 10027,
+      "sha256": "d6919ee9dd6514bf421054cf62fa699faa4dd83e1572abb42ecac9755c28d608"
+    },
+    {
+      "path": "ftqc_stack/kernels/mlkem_ntt_butterfly_87q_120t_hmr.kmx",
+      "bytes": 17033,
+      "sha256": "3c33584d1ed2cce4fbcad0119d74928da77c99e51381f5a5b5382179e5ba5ec1"
+    },
+    {
+      "path": "ftqc_stack/kernels/prime_fp251_mod_mul_79q_624t_hmr.kmx",
+      "bytes": 93436,
+      "sha256": "59d4d6e0a5f61dbb778aaeeea10aab83564bb6e2d45cbb37e81e363648fdbdd1"
+    },
+    {
+      "path": "ftqc_stack/kernels/prime_m31_mod_add_190q_186t_hmr.kmx",
+      "bytes": 29745,
+      "sha256": "1448013066fd596d0d473998e7621acccf3ad1db5f4c4e38f1e49ff7d7bc6e3e"
+    },
+    {
+      "path": "ftqc_stack/kernels/qcg_v3_interior_4stage_20q_26t.kmx",
+      "bytes": 3324,
+      "sha256": "6eda5ab56a04de233f810dac10a7de3dbb2c976d587f84d901e746f84b210694"
+    },
+    {
+      "path": "ftqc_stack/kernels/secp256k1_ctrl_mod_add_1796q_1792t_hmr.kmx",
+      "bytes": 296962,
+      "sha256": "000a17010777993152d823cf8b8d702c88b8071b8f54a0887a879d7f41a0e5b2"
+    },
+    {
+      "path": "ftqc_stack/kernels/secp256k1_mod_add_1539q_1536t_hmr.kmx",
+      "bytes": 276768,
+      "sha256": "f676207851df9e9b6873a15ceb4045a0112b93931a5828b662b7f7f8f67724ec"
+    },
+    {
+      "path": "ftqc_stack/kernels/secp256k1_mod_double_1283q_1024t_hmr.kmx",
+      "bytes": 179016,
+      "sha256": "4770fba392f20dc043dd0a454817263a8141a41e0fd424e43aede3cde5cf4908"
+    },
+    {
+      "path": "ftqc_stack/kernels/secp256k1_mod_sub_1539q_1024t_hmr.kmx",
+      "bytes": 205806,
+      "sha256": "c4a6dff0c2ac8cba019efdca7d6aff7d68b76e5d6881e55ec12edaf4a0884835"
+    },
+    {
+      "path": "ftqc_stack/kernels/sha256_full64_831q_22696t_hmr.kmx",
+      "bytes": 3675460,
+      "sha256": "1dc309825d74c557dcb0debb5495f1b969f9ab3a062daf3673ddea860b9bd2c4"
+    },
+    {
+      "path": "ftqc_stack/kernels/sha256_full64_csa_grover_1023q_45646t.kmx",
+      "bytes": 8967117,
+      "sha256": "5ed109921edb4178c223baf29eec20330dc0b39d3e86696ad0053e8feef5fcbb"
+    },
+    {
+      "path": "ftqc_stack/kernels/sha256_inv_round_351q_281t_hmr.kmx",
+      "bytes": 50743,
+      "sha256": "54c27131bf00a8f59a2a90113749011cef682cf9c079fce322e022f4fe78d7ab"
+    },
+    {
+      "path": "ftqc_stack/kernels/sha256_r4_831q_1124t_hmr.kmx",
+      "bytes": 192694,
+      "sha256": "ba327239aad603e11bb196b7203f68a3d0679792689a620cb2050df9d81c3700"
+    },
+    {
+      "path": "ftqc_stack/kernels/sha256_round_351q_281t_hmr.kmx",
+      "bytes": 49412,
+      "sha256": "54073f3e31dc37db3d6b27ce8646abc0e33c34b35bab0000027f9808606ce4c6"
+    },
+    {
+      "path": "ftqc_stack/kernels/wpms_daemon_gf8_certified.kmx",
+      "bytes": 890,
+      "sha256": "f1bd22bb696c2b99a1d55676f6b334c4874a21247af77eabf798bc6a457959a8"
+    },
+    {
+      "path": "ftqc_stack/kernels/wpms_gf8_rank6_11q_6t_hmr.kmx",
+      "bytes": 890,
+      "sha256": "f1bd22bb696c2b99a1d55676f6b334c4874a21247af77eabf798bc6a457959a8"
+    },
+    {
+      "path": "jtech_master.py",
+      "bytes": 13567,
+      "sha256": "de6a8be0459b7e6e2b52ebacc55216dd267f83dfd915ca920a33eb307d25fd7a"
+    },
+    {
+      "path": "run_iteration_loop.py",
+      "bytes": 14671,
+      "sha256": "c7b992bf93fc32eaa2a529ec86b2b9592ab2e50041d652e900d06332675aa7f5"
+    },
+    {
+      "path": "qualify_zenbook.ps1",
+      "bytes": 4305,
+      "sha256": "095ff1a82b599b9d64d2de8317880f5987754ac2a500d54aeaff5f0f37bd0639"
+    },
+    {
+      "path": "build_win_arm64.ps1",
+      "bytes": 9350,
+      "sha256": "fbaa79c7649505c9cb3804b65eb015035d67f5381cfc67ab5705f3c3754d8ad5"
+    },
+    {
+      "path": "build_all.sh",
+      "bytes": 4666,
+      "sha256": "6603533473133635ee00aef96a17c12ad99de405433753e03cc9c8b3cdc472d4"
+    },
+    {
+      "path": "ftqc_stack/kmx_verify_v46.c",
+      "bytes": 41730,
+      "sha256": "4fcc8bdfcc653ebac23dcd0b1cdf9555d017fe9e4b0ea7ed23cd66e7577bfb09"
+    },
+    {
+      "path": "ftqc_stack/kmb_tri_hal_verify.c",
+      "bytes": 11085,
+      "sha256": "1cc3d87c8325b92d78cec1cd0fad9b56bf3d77c56bf3b960ab4156caebaf0186"
+    },
+    {
+      "path": "qcc_apex/dfthc_anf_accel_v59.c",
+      "bytes": 18350,
+      "sha256": "2f4a7ce7e95d448ad30a5dde8588527cb0c1bc9a6e3397235c679c96932f87cb"
+    },
+    {
+      "path": "qcc_apex/kickmix_fast_eval_v59.c",
+      "bytes": 7142,
+      "sha256": "73daf9ccffd463bb2159170724e0273e42fc025271d5901f58c557687f850e30"
+    },
+    {
+      "path": "methods_wcnf/gf2_flip_graph_v59.c",
+      "bytes": 19559,
+      "sha256": "0c75e0bd175e902e671090b94b17be9b279766d34fd3256e357a30c3f5ec2f85"
+    },
+    {
+      "path": "methods_wcnf/gf2_flip_graph_opencl_v59.c",
+      "bytes": 20217,
+      "sha256": "614dfac439af81d33c2d51e0e6694bd9f56b880c1b028d9ef47d74c168db0ee5"
+    },
+    {
+      "path": "methods_wcnf/seed_gf2_schemes_v59.py",
+      "bytes": 11487,
+      "sha256": "a4dfe8725bdc138c6d28fa1cb488991bdbdc41a73958083b1afcaa43e08d074f"
+    },
+    {
+      "path": "qec_realtime/gross_w6_tri_v46.c",
+      "bytes": 51077,
+      "sha256": "80593d20fea39663f061487b7da758844eb2f5b76d337f2aaeb7d50fac3d1f32"
+    },
+    {
+      "path": "qec_realtime/gross_w6_npu_bridge_v59.py",
+      "bytes": 12754,
+      "sha256": "beed46030f7c4080826075928a35b7fbb4cedcd4f277fc6ae441604239e973f5"
+    },
+    {
+      "path": "methods_arx/verify_arx_fips.py",
+      "bytes": 6694,
+      "sha256": "6cc9225faecfaa40341ec6abcdcd0b6617647764dec40c836b8711453bcdadbf"
+    },
+    {
+      "path": "iterations/v59_apex_projection_vv.json",
+      "bytes": 5909,
+      "sha256": "378be5d1c0d4eaf558bacdd0496b19c91cd0ca59ab984db4a4855f12c9a72c11"
+    },
+    {
+      "path": "iterations/v59_dfthc_accel_report.json",
+      "bytes": 636,
+      "sha256": "cd62f64baa0318d7b9781ac133ee9fd38029251846e151806733162de86bc5cf"
+    },
+    {
+      "path": "iterations/v59_gf2_12_best.json",
+      "bytes": 881,
+      "sha256": "d312763c5778b214d37fa26e562da38132884ae349a06f59dd3201000bd4d0c1"
+    },
+    {
+      "path": "iterations/v59_gf2_8_best.json",
+      "bytes": 503,
+      "sha256": "4474f3736122bc38e809ae6b979e7403f465f32bda866ac75189589d01664a2f"
+    },
+    {
+      "path": "iterations/v59_invsqrt_v31_report.json",
+      "bytes": 2646,
+      "sha256": "5cf8c6b7b420a34d2fa8323c7484091629a4c071959ca2e0f8122597f1402e85"
+    },
+    {
+      "path": "iterations/v59_invsqrt_v32_report.json",
+      "bytes": 1234,
+      "sha256": "8647c637ac7799bd29582041ff90c0d6212070e2134bd32dc3bde84afc45fcda"
+    },
+    {
+      "path": "iterations/v59_kmx_44_audit.json",
+      "bytes": 42422,
+      "sha256": "320f070123f081f69aef2bfedd68f4dcbec14025d980199906251db9e7d48418"
+    },
+    {
+      "path": "iterations/v59_master_ledger.jsonl",
+      "bytes": 3086,
+      "sha256": "dd4ce1995858302935d73601d496a00b9df928dbf0ebdffb72371524e1b49c3b"
+    },
+    {
+      "path": "iterations/v59_npu_qec_bridge.json",
+      "bytes": 19527,
+      "sha256": "c80a933de3e6e866658b50765002b69b499b74aa4df8e2755ee2d1f18479ff6a"
+    },
+    {
+      "path": "iterations/v59_seed_gf2_12_f4tower_r42.json",
+      "bytes": 1543,
+      "sha256": "da7c4853582a60be5a861de4b87babba78f95f3d4d0f308f0b349ba323de47ff"
+    },
+    {
+      "path": "iterations/v59_seed_gf2_8_r24.json",
+      "bytes": 900,
+      "sha256": "4610fa3cf13f1f003661e3a9068f67767f9054a9efba00a8a30c2f4f67d13c42"
+    }
+  ]
+}

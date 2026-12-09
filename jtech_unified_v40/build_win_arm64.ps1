@@ -126,9 +126,17 @@ if (Test-Path "methods_arx\sha256_sfs_v45.c") {
 if (Test-Path "qec_realtime\gross_w6_tri_v46.c") {
     Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46_bin.exe" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c")
     Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46_fp16_bin.exe" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-DJTECH_QEC_FP16=1")
+    Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46.dll" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c") -Shared -ExtraFlags @("-DGROSS_W6_BUILD_DLL")
+    Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46_fp16.dll" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c") -Shared -ExtraFlags @("-DGROSS_W6_BUILD_DLL", "-DJTECH_QEC_FP16=1")
 }
 if (Test-Path "methods_wcnf\gf2_flip_graph_v46.c") {
     Invoke-BuildTarget -OutPath "build\gf2_flip_graph_v46_bin.exe" -Sources @("methods_wcnf\gf2_flip_graph_v46.c")
+}
+if (Test-Path "methods_wcnf\gf2_flip_graph_v59.c") {
+    Invoke-BuildTarget -OutPath "build\gf2_flip_graph_v59_bin.exe" -Sources @("methods_wcnf\gf2_flip_graph_v59.c")
+}
+if (Test-Path "methods_wcnf\gf2_flip_graph_opencl_v59.c") {
+    Invoke-BuildTarget -OutPath "build\gf2_flip_graph_opencl_v59_bin.exe" -Sources @("methods_wcnf\gf2_flip_graph_opencl_v59.c")
 }
 if (Test-Path "ftqc_stack\kmx_verify_v46.c") {
     Invoke-BuildTarget -OutPath "build\kmx_verify_v46_bin.exe" -Sources @("ftqc_stack\kmx_verify_v46.c")
@@ -138,6 +146,13 @@ if (Test-Path "ftqc_stack\kmb_tri_hal_verify.c") {
 }
 if (Test-Path "qcc_apex\dfthc_anf_accel_v58.c") {
     Invoke-BuildTarget -OutPath "build\dfthc_anf_accel_v58.exe" -Sources @("qcc_apex\dfthc_anf_accel_v58.c")
+}
+if (Test-Path "qcc_apex\dfthc_anf_accel_v59.c") {
+    Invoke-BuildTarget -OutPath "build\dfthc_anf_accel_v59.exe" -Sources @("qcc_apex\dfthc_anf_accel_v59.c")
+    Invoke-BuildTarget -OutPath "build\dfthc_anf_accel_v59.dll" -Sources @("qcc_apex\dfthc_anf_accel_v59.c") -Shared -ExtraFlags @("-DDFTHC_BUILD_DLL")
+}
+if (Test-Path "qcc_apex\kickmix_fast_eval_v59.c") {
+    Invoke-BuildTarget -OutPath "build\kickmix_fast_eval_v59.dll" -Sources @("qcc_apex\kickmix_fast_eval_v59.c") -Shared
 }
 
 Write-Host "[BUILD WIN ARM64 COMPLETE]"

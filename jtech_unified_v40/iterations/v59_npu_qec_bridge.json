@@ -1,0 +1,732 @@
+{
+  "version": "v59_zero_copy_uint8_npu_qec",
+  "ort_version": "1.32.0",
+  "npu_device": "OrtHardwareDeviceType.NPU",
+  "strict_htp_ep_verified": true,
+  "candidate_beta": 1.0,
+  "recommended_default_beta": 0.0,
+  "sweep_runs": [
+    {
+      "p": 0.001,
+      "n_slots": 1792,
+      "active_windows": 792,
+      "npu_strict_htp_ms": 1.854,
+      "npu_us_per_slot": 1.035,
+      "npu_exact_err": 0,
+      "beta_sweep": [
+        {
+          "beta": 0.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 19.141
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 16.573
+          }
+        },
+        {
+          "beta": 0.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 17.756
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 16.084
+          }
+        },
+        {
+          "beta": 0.5,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1753,
+            "t2_relay": 10,
+            "t3_osd": 29,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 17.05
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1753,
+            "t2_relay": 10,
+            "t3_osd": 29,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 14.144
+          }
+        },
+        {
+          "beta": 0.75,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 16.165
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 16.969
+          }
+        },
+        {
+          "beta": 1.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 17.765
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1752,
+            "t2_relay": 10,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 15.461
+          }
+        },
+        {
+          "beta": 1.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1754,
+            "t2_relay": 8,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 17.361
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.001,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1754,
+            "t2_relay": 8,
+            "t3_osd": 30,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 15.121
+          }
+        }
+      ]
+    },
+    {
+      "p": 0.002,
+      "n_slots": 1792,
+      "active_windows": 1169,
+      "npu_strict_htp_ms": 4.328,
+      "npu_us_per_slot": 2.415,
+      "npu_exact_err": 0,
+      "beta_sweep": [
+        {
+          "beta": 0.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1626,
+            "t2_relay": 41,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 43.041
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1625,
+            "t2_relay": 42,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 39.655
+          }
+        },
+        {
+          "beta": 0.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1624,
+            "t2_relay": 43,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 47.511
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1624,
+            "t2_relay": 43,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 43.033
+          }
+        },
+        {
+          "beta": 0.5,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1626,
+            "t2_relay": 41,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 44.772
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1625,
+            "t2_relay": 42,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 41.665
+          }
+        },
+        {
+          "beta": 0.75,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1630,
+            "t2_relay": 37,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 47.854
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1630,
+            "t2_relay": 37,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 42.951
+          }
+        },
+        {
+          "beta": 1.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1637,
+            "t2_relay": 30,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 41.161
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1637,
+            "t2_relay": 30,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 42.646
+          }
+        },
+        {
+          "beta": 1.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1630,
+            "t2_relay": 37,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 51.414
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.002,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1630,
+            "t2_relay": 37,
+            "t3_osd": 125,
+            "log_err": 0,
+            "pL_cyc": 0.0,
+            "latency_us_per_round": 46.725
+          }
+        }
+      ]
+    },
+    {
+      "p": 0.003,
+      "n_slots": 1792,
+      "active_windows": 1384,
+      "npu_strict_htp_ms": 3.176,
+      "npu_us_per_slot": 1.772,
+      "npu_exact_err": 0,
+      "beta_sweep": [
+        {
+          "beta": 0.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1442,
+            "t2_relay": 115,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 69.312
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1442,
+            "t2_relay": 115,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 68.575
+          }
+        },
+        {
+          "beta": 0.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1452,
+            "t2_relay": 105,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 65.917
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1451,
+            "t2_relay": 106,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 69.876
+          }
+        },
+        {
+          "beta": 0.5,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1453,
+            "t2_relay": 104,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 66.199
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1453,
+            "t2_relay": 104,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 69.734
+          }
+        },
+        {
+          "beta": 0.75,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1465,
+            "t2_relay": 92,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 70.054
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1465,
+            "t2_relay": 92,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 65.368
+          }
+        },
+        {
+          "beta": 1.0,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1460,
+            "t2_relay": 98,
+            "t3_osd": 234,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 63.788
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1460,
+            "t2_relay": 98,
+            "t3_osd": 234,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 62.598
+          }
+        },
+        {
+          "beta": 1.25,
+          "fp32": {
+            "precision": "FP32",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1465,
+            "t2_relay": 92,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 70.324
+          },
+          "fp16": {
+            "precision": "FP16",
+            "r_stream": 12,
+            "p": 0.003,
+            "streams": 256,
+            "rounds": 3072,
+            "syn_viol": 0,
+            "t1_16way": 1465,
+            "t2_relay": 92,
+            "t3_osd": 235,
+            "log_err": 1,
+            "pL_cyc": 0.0003255208333333333,
+            "latency_us_per_round": 70.836
+          }
+        }
+      ]
+    }
+  ],
+  "lock_24576_rounds": [
+    {
+      "p": 0.001,
+      "n_slots": 14336,
+      "npu_ms": 10.402,
+      "npu_exact_err": 0,
+      "beta_0": {
+        "fp32": {
+          "precision": "FP32",
+          "r_stream": 12,
+          "p": 0.001,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 14034,
+          "t2_relay": 53,
+          "t3_osd": 249,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 13.323
+        },
+        "fp16": {
+          "precision": "FP16",
+          "r_stream": 12,
+          "p": 0.001,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 14034,
+          "t2_relay": 53,
+          "t3_osd": 249,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 12.61
+        }
+      },
+      "beta_1.00": {
+        "fp32": {
+          "precision": "FP32",
+          "r_stream": 12,
+          "p": 0.001,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 14040,
+          "t2_relay": 47,
+          "t3_osd": 249,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 11.866
+        },
+        "fp16": {
+          "precision": "FP16",
+          "r_stream": 12,
+          "p": 0.001,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 14040,
+          "t2_relay": 47,
+          "t3_osd": 249,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 11.645
+        }
+      }
+    },
+    {
+      "p": 0.002,
+      "n_slots": 14336,
+      "npu_ms": 23.971,
+      "npu_exact_err": 0,
+      "beta_0": {
+        "fp32": {
+          "precision": "FP32",
+          "r_stream": 12,
+          "p": 0.002,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 13075,
+          "t2_relay": 306,
+          "t3_osd": 955,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 34.861
+        },
+        "fp16": {
+          "precision": "FP16",
+          "r_stream": 12,
+          "p": 0.002,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 13073,
+          "t2_relay": 308,
+          "t3_osd": 955,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 34.969
+        }
+      },
+      "beta_1.00": {
+        "fp32": {
+          "precision": "FP32",
+          "r_stream": 12,
+          "p": 0.002,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 13145,
+          "t2_relay": 238,
+          "t3_osd": 953,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 56.792
+        },
+        "fp16": {
+          "precision": "FP16",
+          "r_stream": 12,
+          "p": 0.002,
+          "streams": 2048,
+          "rounds": 24576,
+          "syn_viol": 0,
+          "t1_16way": 13142,
+          "t2_relay": 241,
+          "t3_osd": 953,
+          "log_err": 0,
+          "pL_cyc": 0.0,
+          "latency_us_per_round": 50.337
+        }
+      }
+    }
+  ]
+}

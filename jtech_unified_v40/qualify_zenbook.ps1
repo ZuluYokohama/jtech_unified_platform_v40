@@ -55,12 +55,16 @@ if ((Test-Path $triHalExe) -and (Test-Path (Join-Path $Root "qcc_apex\kernels"))
     Write-Host "`n--- QCC Apex Tri-HAL Certification (qcc_apex/kernels/*.kmx) ---"
     $qccCases = @(
         @("qcc_apex\kernels\gf12_mul_42t_0t_uncomp_37q.kmx", 24, 12, 64),
+        @("qcc_apex\kernels\gf12_mul_f4tower_r42_v59.kmx", 24, 12, 64),
+        @("qcc_apex\kernels\gf8_mul_r24_v59.kmx", 16, 8, 64),
         @("qcc_apex\kernels\gf12_inv_66t_43q.kmx", 12, 12, 64),
         @("qcc_apex\kernels\angle_k_spectral_anf_v43.kmx", 12, 8, 128),
+        @("qcc_apex\kernels\angle_k_spectral_anf_v59.kmx", 12, 8, 128),
         @("qcc_apex\kernels\angle_k_packed_w4_8b_v41.kmx", 12, 32, 128),
         @("qcc_apex\kernels\angle_k_packed_w5_7b_v57.kmx", 12, 35, 128),
         @("qcc_apex\kernels\invsqrt_v19_physical_certified.kmx", 22, 0, 128),
-        @("qcc_apex\kernels\invsqrt_v27_ad6_c24_champ.kmx", 22, 0, 128)
+        @("qcc_apex\kernels\invsqrt_v27_ad6_c24_champ.kmx", 22, 0, 128),
+        @("qcc_apex\kernels\invsqrt_v31_champ.kmx", 22, 0, 128)
     )
     foreach ($qc in $qccCases) {
         $qp = Join-Path $Root $qc[0]
@@ -74,10 +78,16 @@ if ((Test-Path $triHalExe) -and (Test-Path (Join-Path $Root "qcc_apex\kernels"))
 }
 
 $dfthcOut = ""
-$dfthcExe = Join-Path $Root "build\dfthc_anf_accel_v58.exe"
-if (Test-Path $dfthcExe) {
-    Write-Host "`n--- DFTHCSOS C11/OpenMP Accelerator Selftest ---"
-    $dfthcOut = (& $dfthcExe "--selftest") -join "`n"
+$dfthc59Exe = Join-Path $Root "build\dfthc_anf_accel_v59.exe"
+$dfthc58Exe = Join-Path $Root "build\dfthc_anf_accel_v58.exe"
+if (Test-Path $dfthc59Exe) {
+    Write-Host "`n--- DFTHCSOS v59 C11/OpenMP Accelerator Selftest ---"
+    $dfthcOut = (& $dfthc59Exe "--selftest") -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "dfthc_anf_accel_v59 --selftest FAILED" }
+    Write-Host $dfthcOut
+} elseif (Test-Path $dfthc58Exe) {
+    Write-Host "`n--- DFTHCSOS v58 C11/OpenMP Accelerator Selftest ---"
+    $dfthcOut = (& $dfthc58Exe "--selftest") -join "`n"
     if ($LASTEXITCODE -ne 0) { throw "dfthc_anf_accel_v58 --selftest FAILED" }
     Write-Host $dfthcOut
 }

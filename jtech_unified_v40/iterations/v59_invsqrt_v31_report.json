@@ -1,0 +1,122 @@
+{
+  "v27_baseline_qc": 179116.9,
+  "results": [
+    {
+      "label": "v31-k5-g7-a6-c24-d0",
+      "Q": 88,
+      "T": 1722,
+      "Z_POW": 33,
+      "C_equiv": 1953.22,
+      "Q_times_C": 171883.35,
+      "speedup": 12.082,
+      "max_rel_log2": -24.256,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": true
+    },
+    {
+      "label": "v31-k5-g7-a6-c24-d1",
+      "Q": 88,
+      "T": 1722,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.743,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-a6-c24-d2",
+      "Q": 88,
+      "T": 1722,
+      "Z_POW": 31,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.107,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-a6-c22-d1",
+      "Q": 86,
+      "T": 1962,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.743,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-a6-c20-d1",
+      "Q": 84,
+      "T": 2012,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.743,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-a7-c23-d1",
+      "Q": 87,
+      "T": 1744,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.625,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-a7-c20-d1",
+      "Q": 84,
+      "T": 2006,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.625,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g8-a7-c23-d1",
+      "Q": 88,
+      "T": 1788,
+      "Z_POW": 32,
+      "C_equiv": Infinity,
+      "Q_times_C": Infinity,
+      "speedup": 0.0,
+      "max_rel_log2": -23.667,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": false
+    },
+    {
+      "label": "v31-k5-g7-n27-c24",
+      "Q": 89,
+      "T": 1840,
+      "Z_POW": 33,
+      "C_equiv": 2077.8,
+      "Q_times_C": 184924.2,
+      "speedup": 11.23,
+      "max_rel_log2": -24.09,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": true
+    }
+  ]
+}
