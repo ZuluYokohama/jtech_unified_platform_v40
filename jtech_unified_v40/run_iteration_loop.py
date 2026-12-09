@@ -216,6 +216,9 @@ def run_track_c_qldpc_and_kernels(n_threads: int, qec_bin: str) -> dict:
     qcc_kernels_dir = ROOT / "qcc_apex" / "kernels"
     if qcc_kernels_dir.exists():
         kmx_dirs.append(qcc_kernels_dir)
+    dfthc_v60_dir = ROOT / "qcc" / "dfthcsos"
+    if dfthc_v60_dir.exists():
+        kmx_dirs.append(dfthc_v60_dir)
     kmx_files = sorted(p for d in kmx_dirs for p in d.glob("*.kmx"))
     kmx_verified = 0
     kmx_hmr_errs = -1

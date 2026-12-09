@@ -172,6 +172,7 @@ static int is_output_reg_name(const char *s) {
     }
     size_t len = strlen(s);
     if (len >= 4 && strcmp(s + len - 4, "_out") == 0) return 1;
+    if (strncmp(s, "word_", 5) == 0) return 1;
     return 0;
 }
 

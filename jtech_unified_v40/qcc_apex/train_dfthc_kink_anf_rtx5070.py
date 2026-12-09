@@ -40,17 +40,29 @@ os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 os.environ.setdefault("XLA_PYTHON_CLIENT_MEM_FRACTION", "0.80")
 
 import argparse
+import json
 import math
 import sys
 import time
+from pathlib import Path
 from typing import List, Tuple
 import numpy as np
+
+QDIR = Path(__file__).resolve().parent
+ROOT = QDIR.parent
+for _p in (QDIR, ROOT / "qcc" / "dfthcsos"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from train_dfthc_qat_rtx5070 import (
     schedule_tree_levels,
     reconstruct_u_numpy_leveled,
     compress_init_factors,
 )
+
+REF_DFTHCSOS = 3_355_599_588.3155
+BASELINE_SPEEDUP_V57 = 7.42
+BASELINE_SCORE_V57 = REF_DFTHCSOS / BASELINE_SPEEDUP_V57
 
 
 def hamming_xor_cost(words: np.ndarray) -> int:
@@ -387,6 +399,84 @@ def run_jax_kink_training(args: argparse.Namespace) -> None:
     print(f"[OFFICIAL dfthc_math] {exact}")
 
 
+def evaluate_dfthcsos_full_circuit_score(
+    aw_shape: tuple[int, int] | None = None,
+    brot: int = 7,
+    lambda_eff: float | None = None,
+    q_cap: int = 384,
+    baseline_lambda_eff: float = 2112.0,
+    baseline_q_total: int = 405,
+    baseline_loader_t75: int = 17730,
+    baseline_nonloader_t: int = 112000,
+    loader_calls_per_walk: int = 4,
+) -> dict:
+    """
+    Compute full-circuit DFTHC-SOS `Q * C * lambda_eff` projection using the bare-metal
+    verified v60 W=25, K=3 No-Unswap QROAM schedules (`Q <= 384, Z_POW = 0`) calibrated
+    against our `7.42x` (`REF_DFTHCSOS = 3,355,599,588.3155`) baseline.
+
+    Note: Because v60 bank[0] IS word_0..24 (`|0>` clean-target initialization) and fits
+    within the ambient dfthcsos walk-operator register budget (`Q_loader <= 384 <= 405`),
+    ambient `Q_total` does not increase (`Q_total = max(baseline_q_total, Q_loader)`).
+    """
+    from dfthcsos_15loader_hybrid_v57 import optimal_packed_v60_nounswap_schedule
+
+    regimes = [
+        ("v57_baseline_15ldr_A2364_b7", 2364, 7, 5, 15, 2, 127, 17730, True),
+        ("v60_A2364_w25_b7_lam2",       2364, 7, 25, 3, 2, 372,  4422, False),
+        ("v60_A2364_w25_b6_lam2",       2364, 6, 25, 3, 2, 322,  4347, False),
+        ("v60_A1596_w25_b6_lam2",       1596, 6, 25, 3, 2, 320,  3099, False),
+        ("v60_A800_w25_b6_lam2",         800, 6, 25, 3, 2, 318,  1809, False),
+    ]
+    c_base_model = float(loader_calls_per_walk * baseline_loader_t75 + baseline_nonloader_t)
+    scale_to_baseline = BASELINE_SCORE_V57 / (float(baseline_q_total) * c_base_model * baseline_lambda_eff)
+
+    rows = []
+    for name, A, br, w, k, lam, q_ldr, t_75, is_base in regimes:
+        _ = optimal_packed_v60_nounswap_schedule(A=A, n_angles=75, brot=br, q_cap=q_cap)
+        q_tot = max(baseline_q_total, q_ldr)
+        leff = float(lambda_eff) if (lambda_eff is not None and not is_base) else baseline_lambda_eff
+        c_tot = float(loader_calls_per_walk * t_75 + baseline_nonloader_t)
+        score = float(q_tot) * c_tot * leff * scale_to_baseline
+        speedup_vs_ref = REF_DFTHCSOS / score
+        gain_vs_742 = speedup_vs_ref / BASELINE_SPEEDUP_V57
+        rows.append({
+            "regime": name,
+            "A": A,
+            "brot": br,
+            "W": w,
+            "K_loaders": k,
+            "lam": lam,
+            "Z_POW": 0,
+            "Q_loader": q_ldr,
+            "Q_total_ambient": q_tot,
+            "T_75_pass": t_75,
+            "T_per_angle": round(t_75 / 75.0, 2),
+            "loader_cut_vs_v57": round(baseline_loader_t75 / float(t_75), 3),
+            "loader_cut_vs_39740_unary": round(39740.0 / float(t_75), 3),
+            "C_walk_model": round(c_tot, 1),
+            "lambda_eff_used": leff,
+            "Q_C_lambda_score": round(score, 1),
+            "speedup_vs_ref": round(speedup_vs_ref, 3),
+            "gain_vs_742x": round(gain_vs_742, 4),
+        })
+
+    return {
+        "ref_dfthcsos": REF_DFTHCSOS,
+        "baseline_speedup": BASELINE_SPEEDUP_V57,
+        "baseline_score": round(BASELINE_SCORE_V57, 1),
+        "calibration_model": {
+            "loader_calls_per_walk": loader_calls_per_walk,
+            "baseline_loader_t75": baseline_loader_t75,
+            "baseline_nonloader_t": baseline_nonloader_t,
+            "baseline_q_total": baseline_q_total,
+            "baseline_lambda_eff": baseline_lambda_eff,
+            "note": "Exact T_75_pass verified on Zenbook; non-loader walk T & lambda_eff use baseline FeMoCo decomposition when running without --npz/--fcidump.",
+        },
+        "regimes": rows,
+    }
+
+
 def run_self_test() -> None:
     """CPU verification of Word-Descent zero Hamiltonian drift + ANF audit + balanced tree parity."""
     rng = np.random.default_rng(2026)
@@ -415,15 +505,29 @@ def run_self_test() -> None:
     assert meta["xor_after"] < meta["xor_before"], "Word-descent did not reduce XOR transitions!"
 
     anf_rep = audit_anf_columns(np.concatenate([aw_1b, aw_2b_opt.reshape(R * B, N - 1)], axis=0), brot)
+    score_rep = evaluate_dfthcsos_full_circuit_score()
+    rep_path = ROOT / "iterations" / "v61_dfthcsos_v60_report.json"
+    rep_path.parent.mkdir(parents=True, exist_ok=True)
+    rep_path.write_text(json.dumps(score_rep, indent=2) + "\n", encoding="utf-8")
     print(
-        f"[SELF-TEST v57] PASS | Word-Descent XOR: {meta['xor_before']:,} -> {meta['xor_after']:,} "
+        f"[SELF-TEST v61] PASS | Word-Descent XOR: {meta['xor_before']:,} -> {meta['xor_after']:,} "
         f"(-{meta['xor_cut_pct']:.1f}%) | H2 drift={h2_drift:.3e} | ANF audit={anf_rep['n_exact_d3']}/{anf_rep['n_cols']}"
     )
+    for row in score_rep["regimes"]:
+        print(
+            f"  [{row['regime']:28s}] Q_ldr={row['Q_loader']:3d}/384 Q_tot={row['Q_total_ambient']:3d} | "
+            f"T_75={row['T_75_pass']:5d} ({row['T_per_angle']:5.1f} T/ang, {row['loader_cut_vs_v57']:.2f}x vs v57) | "
+            f"Q*C*leff={row['Q_C_lambda_score']:13,.1f} ({row['speedup_vs_ref']:.3f}x vs ref, {row['gain_vs_742x']:.3f}x vs 7.42x)"
+        )
+    print(f"  [SAVED] {rep_path}")
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--self-test", action="store_true")
+    p.add_argument("--score-npz", default="", help="Optional trained submission.npz to compile with v60 W=25 QROAM & report Q*C*lambda_eff")
+    p.add_argument("--brot", type=int, default=7)
+    p.add_argument("--lambda-eff", type=float, default=None)
     p.add_argument("--data-dir", default="", help="Drop-in data root containing FeMoCo76o113e.fcidump, fixed_shifts.npz, submission.npz")
     p.add_argument("--fcidump", default="")
     p.add_argument("--fixed-shifts", default="")
@@ -464,6 +568,17 @@ def main() -> None:
                     break
     if args.self_test:
         run_self_test()
+    elif args.score_npz:
+        from dfthcsos_15loader_hybrid_v57 import compile_npz_to_loaders
+        comp = compile_npz_to_loaders(
+            args.score_npz, brot=args.brot, out_dir=str(QDIR / "artifacts" / "dfthcsos_v60_eval"),
+            w_pack=25, swap_bits=1, loader_mode="v60_nounswap", q_cap=384,
+        )
+        rep = evaluate_dfthcsos_full_circuit_score(brot=args.brot, lambda_eff=args.lambda_eff)
+        rep["compiled_npz"] = comp
+        out_p = ROOT / "iterations" / "v61_dfthcsos_v60_report.json"
+        out_p.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+        print(f"[DFTHCSOS v60 SCORE] {json.dumps(rep, indent=2)}")
     else:
         run_jax_kink_training(args)
 

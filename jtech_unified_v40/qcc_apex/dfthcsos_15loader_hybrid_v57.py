@@ -20,13 +20,20 @@ from pathlib import Path
 import numpy as np
 
 QDIR = Path(__file__).resolve().parent
-if str(QDIR) not in sys.path:
-    sys.path.insert(0, str(QDIR))
+ROOT = QDIR.parent
+for _p in (QDIR, ROOT / "qcc" / "dfthcsos"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from kmx_exporter import export_kmx
 from dfthcsos_hmr_qroam_v37 import build_v37_qroam_angle_loader, verify_loader_exact
 from dfthcsos_75angle_hmr_compiler_v41 import optimal_packed_1pass_hmr_schedule
 from dfthcsos_spectral_anf_v43 import fast_mobius_anf, compile_low_degree_anf_circuit
+from dfthcsos_v60_nounswap_qroam import (
+    build_v60_nounswap_qroam_loader,
+    verify_v60_loader_exact,
+    export_v60_static_kmx_for_trihal,
+)
 
 
 def resolve_tri_hal_bin() -> Path:
@@ -77,14 +84,69 @@ def select_anf_exact_columns(aw: np.ndarray, brot: int, max_deg: int = 3) -> dic
     }
 
 
+def optimal_packed_v60_nounswap_schedule(
+    A: int,
+    n_angles: int = 75,
+    brot: int = 7,
+    q_cap: int = 384,
+) -> dict:
+    """
+    Compute optimal (W, K, lam) under Q <= q_cap for v60 No-Unswap 1-Pass HMR Select-Swap QROAM.
+    bank[0] IS word_0..word_{W-1} (clean |0>-initialized output, Z_POW=0).
+    """
+    m_sel = max(1, (A - 1).bit_length())
+    best = None
+    for W in range(1, n_angles + 1):
+        K = math.ceil(n_angles / W)
+        w_bits = W * brot
+        for swap_bits in range(0, min(5, m_sel) + 1):
+            lam = 1 << swap_bits
+            m_hi = max(0, m_sel - swap_bits)
+            hi_f = m_sel // 2
+            lo_f = m_sel - hi_f
+            n_ind = ((1 << hi_f) + (1 << lo_f)) if swap_bits > 0 else 0
+            free_after_hmr = (lam - 1) * w_bits
+            extra_anc = max(0, max(m_hi - 1, 0), n_ind - free_after_hmr)
+            q_used = m_sel + lam * w_bits + extra_anc
+            if q_used > q_cap:
+                continue
+            n_hi = math.ceil(A / lam)
+            t_qrom = max(0, n_hi - 1)
+            t_swap = (lam - 1) * w_bits
+            t_fixup = (max(0, (1 << hi_f) - hi_f - 1) + max(0, (1 << lo_f) - lo_f - 1)) if swap_bits > 0 else 0
+            t_ldr = t_qrom + t_swap + t_fixup
+            t_75 = K * t_ldr
+            cand = {
+                "W": W,
+                "K_loaders": K,
+                "lam": lam,
+                "swap_bits": swap_bits,
+                "Q_loader": q_used,
+                "q_cap": q_cap,
+                "T_qrom_fwd": t_qrom,
+                "T_swap_fwd": t_swap,
+                "T_fixup": t_fixup,
+                "T_per_loader": t_ldr,
+                "T_total_75": t_75,
+                "T_per_angle": t_75 / float(n_angles),
+            }
+            if best is None or (cand["T_total_75"], cand["Q_loader"]) < (best["T_total_75"], best["Q_loader"]):
+                best = cand
+    assert best is not None, f"No v60 schedule fits Q <= {q_cap} for A={A}, brot={brot}"
+    return best
+
+
 def compile_npz_to_loaders(
     npz_path: str,
     brot: int,
     out_dir: str,
-    w_pack: int = 5,
+    w_pack: int = 25,
     swap_bits: int = 1,
-    use_hmr_1pass: bool = False,
+    use_hmr_1pass: bool = True,
     enable_spectral_anf: bool = True,
+    loader_mode: str = "v60_nounswap",
+    q_cap: int = 384,
+    sort_rows: bool = False,
 ) -> dict:
     """Compile all 75 angle columns of a trained `submission.npz` into packed `.kmx` loaders."""
     d = np.load(npz_path, allow_pickle=False)
@@ -116,19 +178,35 @@ def compile_npz_to_loaders(
     for k in range(n_loaders):
         cols_slice = qroam_cols[k * w_pack : (k + 1) * w_pack]
         words_slice = aw[:, cols_slice] & ((1 << brot) - 1)
-        circ, sel, out_words, meta = build_v37_qroam_angle_loader(
-            words_slice, brot=brot, swap_bits=swap_bits, use_hmr_1pass=use_hmr_1pass
-        )
-        assert circ.num_qubits <= 128, f"Loader {k} exceeded 128Q: {circ.num_qubits}"
-        regs = {"selection": sel}
-        for j, wq in enumerate(out_words):
-            regs[f"word_{j}"] = wq
         out_kmx = out_p / f"angle_k_{k}.kmx"
-        export_kmx(circ, regs, out_kmx, forbid_zpow=True)
-        total_t += circ.toffolis
-        max_q = max(max_q, circ.num_qubits)
+        if loader_mode == "v60_nounswap":
+            circ, sel, out_words, meta = build_v60_nounswap_qroam_loader(
+                words_slice, brot=brot, swap_bits=swap_bits, use_hmr_1pass=use_hmr_1pass, sort_rows=sort_rows
+            )
+            assert len(circ.z_pow_angles) == 0, "Z_POW forbidden in dfthcsos ANGLE_k"
+            assert circ.num_qubits <= q_cap, f"Loader {k} exceeded {q_cap}Q: {circ.num_qubits}"
+            st = export_v60_static_kmx_for_trihal(
+                words_slice, brot=brot, swap_bits=swap_bits, out_kmx=out_kmx
+            )
+            total_t += int(st["T"])
+            max_q = max(max_q, int(st["Q"]))
+        else:
+            circ, sel, out_words, meta = build_v37_qroam_angle_loader(
+                words_slice, brot=brot, swap_bits=swap_bits, use_hmr_1pass=use_hmr_1pass
+            )
+            assert len(circ.z_pow_angles) == 0, "Z_POW forbidden in dfthcsos ANGLE_k"
+            assert circ.num_qubits <= min(128, q_cap), f"Loader {k} exceeded 128Q: {circ.num_qubits}"
+            regs = {"selection": sel}
+            for j, wq in enumerate(out_words):
+                regs[f"word_{j}"] = wq
+            export_kmx(circ, regs, out_kmx, forbid_zpow=True)
+            total_t += circ.toffolis
+            max_q = max(max_q, circ.num_qubits)
 
     return {
+        "loader_mode": loader_mode,
+        "w_pack": w_pack,
+        "swap_bits": swap_bits,
         "n_loaders": n_loaders,
         "n_anf_cols": len(anf_cols),
         "anf_cols": anf_cols,
@@ -142,19 +220,22 @@ def compile_npz_to_loaders(
 
 def run_self_test() -> None:
     t0 = time.perf_counter()
-    print("=== DFTHCSOS v57 MULTI-WORD PACKED HYBRID COMPILER SELF-TEST ===")
+    print("=== DFTHCSOS v57/v60 MULTI-WORD PACKED HYBRID COMPILER SELF-TEST ===")
     for label, A, brot in [
         ("RTX5070 QAT-7 (R=52,B=44, A=2364)", 2364, 7),
         ("RTX5070 QAT-6 (R=52,B=44, A=2364)", 2364, 6),
         ("RTX5070 QAT-6 (R=40,B=38, A=1596)", 1596, 6),
+        ("RTX5070 QAT-6 (R=24,B=30, A=800 )",  800, 6),
     ]:
-        sc = optimal_packed_1pass_hmr_schedule(A=A, n_angles=75, brot=brot, q_cap=128)
+        sc57 = optimal_packed_1pass_hmr_schedule(A=A, n_angles=75, brot=brot, q_cap=128)
+        sc60 = optimal_packed_v60_nounswap_schedule(A=A, n_angles=75, brot=brot, q_cap=384)
         print(
-            f"  [{label:34s}] W={sc['W']:2d} ({sc['K_loaders']:2d} loaders) | lam={sc['lam']} | "
-            f"Q={sc['Q_loader']:3d}/128 | T_tot_75={sc['T_total_75']:5d} ({sc['T_total_75']/75.0:.1f} T/angle)"
+            f"  [{label:34s}] v57(<=128Q): W={sc57['W']:2d} K={sc57['K_loaders']:2d} T_75={sc57['T_total_75']:5d} | "
+            f"v60(<=384Q): W={sc60['W']:2d} K={sc60['K_loaders']:2d} lam={sc60['lam']} Q={sc60['Q_loader']:3d}/384 "
+            f"T_75={sc60['T_total_75']:5d} ({sc60['T_per_angle']:.1f} T/ang)"
         )
 
-    # Build, bit-exact verify (512/512), export, and Tri-HAL certify a real W=5, brot=7 (35b, lam=2) loader!
+    # 1. Verify v57 W=5, brot=7 (35b, lam=2, Q <= 128) loader
     A_demo, w_pack, brot, swap_bits = 2364, 5, 7, 1
     rng = np.random.default_rng(2026)
     words_slice = rng.integers(0, 1 << brot, size=(A_demo, w_pack), dtype=np.int64)
@@ -184,11 +265,29 @@ def run_self_test() -> None:
     )
     assert proc.returncode == 0, f"Tri-HAL failed: {proc.stdout} {proc.stderr}"
     print(
-        f"  [VERIFIED W=5 x 7b = 35b, A=2364] Q={circ_phys.num_qubits}/128 | "
-        f"1-Pass HMR T={circ_hmr.toffolis} ({circ_hmr.toffolis/w_pack:.1f} T/angle -> {15*circ_hmr.toffolis:,} T across 15 loaders!) | "
+        f"  [v57 W=5 x 7b = 35b, A=2364] Q={circ_phys.num_qubits}/128 | "
+        f"1-Pass HMR T={circ_hmr.toffolis} ({circ_hmr.toffolis/w_pack:.1f} T/angle -> {15*circ_hmr.toffolis:,} T / 15 ldr) | 512/512 PASS"
+    )
+    print(f"  [TRI-HAL v57] {proc.stdout.strip()}")
+
+    # 2. Verify v60 W=25, K=3, brot=7, lam=2 (Q <= 384, Z_POW=0) packed no-unswap QROAM loader
+    w60 = rng.integers(0, 1 << 7, size=(2364, 25), dtype=np.int64)
+    c60, s60, o60, m60 = build_v60_nounswap_qroam_loader(w60, brot=7, swap_bits=1, use_hmr_1pass=True)
+    ok60 = verify_v60_loader_exact(c60, s60, o60, w60, n_samples=512, seed=42)
+    assert all(ok60) and len(c60.z_pow_angles) == 0 and c60.num_qubits <= 384
+    out60_kmx = QDIR / "artifacts" / "angle_k_v60_w25_7b_lam2_selftest.kmx"
+    st60 = export_v60_static_kmx_for_trihal(w60, brot=7, swap_bits=1, out_kmx=out60_kmx)
+    proc60 = subprocess.run(
+        [str(resolve_tri_hal_bin()), str(out60_kmx), str(st60["m_sel"]), str(st60["w_bits"]), "384"],
+        capture_output=True, text=True,
+    )
+    assert proc60.returncode == 0, f"Tri-HAL v60 failed: {proc60.stdout} {proc60.stderr}"
+    print(
+        f"  [v60 W=25 x 7b, K=3, lam=2, A=2364] Q={c60.num_qubits}/384 | Z_POW=0 | "
+        f"T/ldr={m60['T_total']} -> 3-loader={3*m60['T_total']:,} T/pass ({3*m60['T_total']/75.0:.1f} T/ang) | "
         f"512/512 PASS ({time.perf_counter()-t0:.2f}s)"
     )
-    print(f"  [TRI-HAL] {proc.stdout.strip()}")
+    print(f"  [TRI-HAL v60] {proc60.stdout.strip()}")
 
 
 def main() -> None:
@@ -197,13 +296,19 @@ def main() -> None:
     p.add_argument("--npz", default="")
     p.add_argument("--brot", type=int, default=7)
     p.add_argument("--out-dir", default="artifacts/dfthcsos_loaders")
-    p.add_argument("--w-pack", type=int, default=5)
+    p.add_argument("--w-pack", type=int, default=25)
     p.add_argument("--swap-bits", type=int, default=1)
+    p.add_argument("--loader-mode", choices=["v57", "v60_nounswap"], default="v60_nounswap")
+    p.add_argument("--q-cap", type=int, default=384)
+    p.add_argument("--sort-rows", action="store_true")
     args = p.parse_args()
     if args.self_test or not args.npz:
         run_self_test()
     else:
-        res = compile_npz_to_loaders(args.npz, args.brot, args.out_dir, args.w_pack, args.swap_bits)
+        res = compile_npz_to_loaders(
+            args.npz, args.brot, args.out_dir, args.w_pack, args.swap_bits,
+            loader_mode=args.loader_mode, q_cap=args.q_cap, sort_rows=args.sort_rows,
+        )
         print(f"[COMPILED] {res}")
 
 

@@ -1,0 +1,58 @@
+{
+  "version": "v61_invsqrt_v42_merged_champ",
+  "promoted": true,
+  "replaces": "invsqrt_v33_champ.kmx (12.20x, Q*C=170,186.3)",
+  "promoted_kmx": "qcc_apex/kernels/invsqrt_v42_merged_q85_champ.kmx",
+  "sha256": "1f11ec081d9343e5e48c8b42d7eab7001d3515447182270bacf775079f3a91cb",
+  "verified_inputs": "28,977/28,977",
+  "Q": 85,
+  "Q_cap": 128,
+  "T_py": 1738,
+  "T_kmx": 1726,
+  "ccx_kmx": 1368,
+  "cswap_kmx": 358,
+  "hmr_kmx": 1281,
+  "Z_POW_fine": 33,
+  "Z_POW_total": 36,
+  "C_equiv_py": 1980.4,
+  "Q_times_C": 168335.1,
+  "speedup_vs_ref": 12.337,
+  "max_rel_log2": -24.03,
+  "tri_hal": "CERTIFIED Q=85/128 ops=18659 T=1726 HMR=1281 Z_POW=36 depth=1390 anc_clean=1 dirty=0",
+  "kmx_v46": "syntax_ok=1/1 phase_ok=1/1 hmr_phase_errs=0 gf2_fail=0 t3q=1726",
+  "progression": [
+    {
+      "name": "v27",
+      "Q": 89,
+      "T_py": 1782,
+      "Z_POW": 33,
+      "Q_times_C": 179129.0,
+      "speedup": 11.59
+    },
+    {
+      "name": "v31",
+      "Q": 88,
+      "T_py": 1718,
+      "Z_POW": 33,
+      "Q_times_C": 171883.4,
+      "speedup": 12.08
+    },
+    {
+      "name": "v33",
+      "Q": 85,
+      "T_py": 1752,
+      "Z_POW": 33,
+      "Q_times_C": 170186.3,
+      "speedup": 12.2
+    },
+    {
+      "name": "v42",
+      "Q": 85,
+      "T_py": 1738,
+      "T_kmx": 1726,
+      "Z_POW": 33,
+      "Q_times_C": 168335.1,
+      "speedup": 12.337
+    }
+  ]
+}

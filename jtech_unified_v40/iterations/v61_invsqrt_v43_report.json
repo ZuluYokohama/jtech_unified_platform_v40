@@ -1,0 +1,75 @@
+{
+  "version": "v61_invsqrt_v43_dynamic",
+  "q_cap": 48,
+  "v34_baseline": {
+    "Q": 44,
+    "T_py": 38535,
+    "Z_POW": 1280,
+    "Q_times_C": 2126407.8,
+    "speedup": 0.977
+  },
+  "v42_champ_qc": 168335.1,
+  "v42_champ_speedup": 12.337,
+  "promoted_over_v42": false,
+  "best_v43": {
+    "label": "v43_direct_k7_mac_q48",
+    "Q": 48,
+    "T_py": 36055,
+    "Z_POW": 209,
+    "C_equiv": 37614.53,
+    "Q_times_C": 1805497.35,
+    "speedup_vs_ref": 1.15,
+    "max_rel_log2": -24.161,
+    "x_ok": true,
+    "anc_ok": true,
+    "passed": true,
+    "sim_s": 2.74
+  },
+  "gain_vs_v34_q44": 1.178,
+  "tri_hal": "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\invsqrt_v43_q48_dynamic.kmx Q=48/48 ops=243533 T=37702 HMR=34981 Z_POW=224 depth=28703 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=78.816ms",
+  "kmx_v46": "invsqrt_v43_q48_dynamic.kmx                  | q=  48(act=  48) b=34981 | t3q= 37702 (ccx=36250 csw=1452) hmr=34981 zp=224 tot= 243533 | d=176006 cd=36218 | all_hmr=0 | dirty=0 | 41.0ms\nKMX_VERIFY_V46[simd=ARM64-NEON-128way]: files=1 syntax_ok=1/1 phase_ok=1/1 hmr_phase_errs=0 gf2_fail=0 total_gates=243533 total_t3q=37702 total_ccx=36250 total_cswap=1452 total_hmr=34981 total_zpow=224 shots=256 time=41.22ms",
+  "candidates": [
+    {
+      "label": "v43_direct_k7_mac_q48",
+      "Q": 48,
+      "T_py": 36055,
+      "Z_POW": 209,
+      "C_equiv": 37614.53,
+      "Q_times_C": 1805497.35,
+      "speedup_vs_ref": 1.15,
+      "max_rel_log2": -24.161,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": true,
+      "sim_s": 2.74
+    },
+    {
+      "label": "v43_windowed_isqrt_q48",
+      "Q": 48,
+      "T_py": 212842,
+      "Z_POW": 222,
+      "C_equiv": 214462.28,
+      "Q_times_C": 10294189.43,
+      "speedup_vs_ref": 0.202,
+      "max_rel_log2": -24.192,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": true,
+      "sim_s": 12.96
+    },
+    {
+      "label": "v43_windowed_isqrt_q44",
+      "Q": 44,
+      "T_py": 210194,
+      "Z_POW": 277,
+      "C_equiv": 212227.71,
+      "Q_times_C": 9338019.24,
+      "speedup_vs_ref": 0.222,
+      "max_rel_log2": -24.192,
+      "x_ok": true,
+      "anc_ok": true,
+      "passed": true,
+      "sim_s": 12.5
+    }
+  ]
+}
