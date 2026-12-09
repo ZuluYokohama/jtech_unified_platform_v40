@@ -1,0 +1,282 @@
+{
+  "out_zip": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\v64_submission_all3.zip",
+  "lower_push_condition": false,
+  "benchmarks": {
+    "invsqrt": {
+      "syntax": {
+        "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v43_official_champ.kmx",
+        "valid": true,
+        "errors": [],
+        "warnings": [
+          "circuit uses 4095 inline `if bK` clauses; verify official `kickmix` parser or convert with `--lower-push-condition` to `PUSH_CONDITION`/`POP_CONDITION`"
+        ],
+        "num_qubits": 85,
+        "num_cbits": 1342,
+        "largest_id": 1341,
+        "num_registers": 1,
+        "registers": {
+          "0": {
+            "name": "x",
+            "len": 22
+          }
+        },
+        "n_ops": 19364,
+        "toffolis": 1792,
+        "n_hmr": 1342,
+        "n_zpow": 36,
+        "n_inline_if": 4095,
+        "n_push_pop": 0
+      },
+      "converted_inline_if": 0,
+      "exhaustive_4m": {
+        "exit_code": 0,
+        "stdout": "INVSQRT_EXHAUSTIVE: file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v43_official_champ.kmx threads=8 tested=4194303/4194303 passed=PASS failed=0 x_errs=0 anc_errs=0 hmr_errs=0 tol_errs=0 Q=85 toff=1792 t_rot=1 n_fine=33 t_total=950.14 C_equiv=2029.54 Q_times_C=172510.5 speedup=12.0385x max_rel=2^-24.0836 (worst_rel_x=1270669) min_margin=2.566475e-12 (worst_margin_x=2113639) inline_if=4095 push_pop=0 elapsed=0.406s",
+        "stderr": "",
+        "metrics": {
+          "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v43_official_champ.kmx",
+          "threads": 8,
+          "n_tested": 4194303,
+          "limit_x": 4194303,
+          "passed": true,
+          "n_failed": 0,
+          "n_x_errs": 0,
+          "n_anc_errs": 0,
+          "n_hmr_errs": 0,
+          "n_tol_errs": 0,
+          "n_cond_nondiag_errs": 0,
+          "Q": 85,
+          "toffolis": 1792,
+          "t_rot_fixed": 1,
+          "n_fine_zpow": 33,
+          "n_hmr": 1342,
+          "t_total": 950.142642,
+          "C_equiv": 2029.53566,
+          "Q_times_C": 172510.531,
+          "speedup": 12.038536,
+          "max_rel_err": 5.625037790397e-08,
+          "max_rel_log2": -24.083562,
+          "worst_rel_x": 1270669,
+          "min_margin": 2.566475121827e-12,
+          "worst_margin_x": 2113639,
+          "inline_if_count": 4095,
+          "push_pop_count": 0,
+          "first_fail_x": 0,
+          "elapsed_sec": 0.4056
+        }
+      }
+    },
+    "dqi": {
+      "syntax": {
+        "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\dqi_rs4095_v64.kmx",
+        "valid": true,
+        "errors": [],
+        "warnings": [
+          "circuit uses 6186421 inline `if bK` clauses; verify official `kickmix` parser or convert with `--lower-push-condition` to `PUSH_CONDITION`/`POP_CONDITION`"
+        ],
+        "num_qubits": 1867,
+        "num_cbits": 49142,
+        "largest_id": 49141,
+        "num_registers": 4165,
+        "registers": {
+          "count": 4165,
+          "first_4": [
+            "S0",
+            "S1",
+            "S2",
+            "S3"
+          ]
+        },
+        "n_ops": 83564610,
+        "toffolis": 4103650,
+        "n_hmr": 3073426,
+        "n_zpow": 0,
+        "n_inline_if": 6186421,
+        "n_push_pop": 8190
+      },
+      "dqi_mbuc_verify": {
+        "exit_code": 0,
+        "stdout": "DQI_MBUC_VERIFY: file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\dqi_rs4095_v64.kmx threads=8 shots=2048 passed=PASS val_errs=0 phase_errs=0 hmr_errs=0 eps_hat=0.000000e+00 eps_plus=4.239672e-02 R=7.5077 Q=1867 T_mean=4103482.22 T_static=4103650 score=1.0739e+14 elapsed=12.481s",
+        "stderr": "",
+        "metrics": {
+          "passed": true,
+          "m": 4095,
+          "n": 70,
+          "degree": 12,
+          "modulus": "0x1053",
+          "r": 2016,
+          "shots": 2048,
+          "threads": 8,
+          "Q": 1867,
+          "num_cbits": 49142,
+          "T_mean": 4103482.2168,
+          "T_static": 4103650,
+          "value_errors": 0,
+          "phase_errors": 0,
+          "hmr_errors": 0,
+          "empirical_error_rate": 0.0,
+          "effective_error_rate": 0.042396719301,
+          "repetition_factor": 7.507732,
+          "mean_error_weight": 31.0467,
+          "score": 107386600000000.0,
+          "elapsed_sec": 12.4806
+        }
+      }
+    },
+    "dfthcsos": {
+      "npz": {
+        "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\_kaggle_stage\\submission.npz",
+        "valid": true,
+        "errors": [],
+        "dims": {
+          "R": 65,
+          "B": 60,
+          "C": 60
+        },
+        "total_bytes": 4298416,
+        "max_bytes": 67108864,
+        "arrays": {
+          "U": {
+            "shape": [
+              65,
+              60,
+              76
+            ],
+            "dtype": "float64",
+            "nbytes": 2371200,
+            "fortran": false
+          },
+          "W": {
+            "shape": [
+              65,
+              60,
+              60
+            ],
+            "dtype": "float64",
+            "nbytes": 1872000,
+            "fortran": false
+          },
+          "H2_I": {
+            "shape": [
+              65,
+              60
+            ],
+            "dtype": "float64",
+            "nbytes": 31200,
+            "fortran": false
+          },
+          "H1_I": {
+            "shape": [],
+            "dtype": "float64",
+            "nbytes": 8,
+            "fortran": false
+          },
+          "Hsym_lower": {
+            "shape": [
+              2926
+            ],
+            "dtype": "float64",
+            "nbytes": 23408,
+            "fortran": false
+          },
+          "tree_edges": {
+            "shape": [
+              75,
+              2
+            ],
+            "dtype": "int32",
+            "nbytes": 600,
+            "fortran": false
+          }
+        }
+      },
+      "angles": [
+        {
+          "name": "angle_k_0.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_1.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_2.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_3.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_4.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_5.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_6.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_7.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        },
+        {
+          "name": "angle_k_8.kmx",
+          "num_qubits": 122,
+          "toffolis": 3974
+        }
+      ],
+      "dfthcsos_angle_verify": {
+        "exit_code": 0,
+        "stdout": "DFTHCSOS_VERIFY: K=9 A=3976 threads=8 passed=PASS Q_max=122/128 n_sel=12 J=9 brot=11 angles_temp=11 toff_pass=35766 toff_roundtrip=71532 errs=0 (sel=0 work=0 hmr=0 cnd=0 pad=0 rev_word=0 phase=0) elapsed=0.262s",
+        "stderr": "",
+        "metrics": {
+          "passed": true,
+          "K": 9,
+          "num_vectors": 3976,
+          "num_angles": 75,
+          "Q_max": 122,
+          "qubit_cap": 128,
+          "n_sel": 12,
+          "J": 9,
+          "brot": 11,
+          "angles_temp": 11,
+          "toffolis_per_pass": 35766,
+          "toffolis_roundtrip": 71532,
+          "total_errs": 0,
+          "sel_errs": 0,
+          "work_errs": 0,
+          "hmr_errs": 0,
+          "cnd_errs": 0,
+          "pad_errs": 0,
+          "rev_word_errs": 0,
+          "phase_errs": 0,
+          "first_file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\dfthcsos_v64_champ/angle_k_0.kmx",
+          "elapsed_sec": 0.2625
+        }
+      }
+    }
+  },
+  "x86_64_verify_script": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\verify_on_x86_64_kickmix.sh",
+  "zip_validation": {
+    "zip_path": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\v64_submission_all3.zip",
+    "valid": true,
+    "errors": [],
+    "entry_count": 12,
+    "has_invsqrt": true,
+    "has_dqi": true,
+    "has_dfthcsos_npz": true,
+    "dfthcsos_angle_count": 9,
+    "dfthcsos_q_cap": 128
+  }
+}

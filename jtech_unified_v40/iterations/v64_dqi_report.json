@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "m": 4095,
+  "n": 70,
+  "degree": 12,
+  "modulus": "0x1053",
+  "r": 2016,
+  "shots": 8192,
+  "threads": 8,
+  "Q": 1867,
+  "num_cbits": 49142,
+  "T_mean": 4103484.3850,
+  "T_static": 4103650,
+  "value_errors": 0,
+  "phase_errors": 0,
+  "hmr_errors": 0,
+  "empirical_error_rate": 0.0000000000e+00,
+  "effective_error_rate": 1.0771986806e-02,
+  "repetition_factor": 2.003838,
+  "mean_error_weight": 31.0467,
+  "score": 2.866184e+13,
+  "elapsed_sec": 31.2781
+}

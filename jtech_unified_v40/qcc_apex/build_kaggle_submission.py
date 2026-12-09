@@ -74,15 +74,15 @@ _B_RE = re.compile(r"^b(\d+)$", re.IGNORECASE)
 _R_RE = re.compile(r"^r(\d+)$", re.IGNORECASE)
 
 
-def find_exhaustive_verifier_bin() -> Path | None:
-    candidates = [
-        REPO_ROOT / "build" / "invsqrt_exhaustive_verify_bin.exe",
-        REPO_ROOT / "build" / "invsqrt_exhaustive_verify_bin",
-    ]
-    for cand in candidates:
+def find_verifier_bin(stem: str) -> Path | None:
+    for cand in (REPO_ROOT / "build" / f"{stem}.exe", REPO_ROOT / "build" / stem):
         if cand.is_file():
             return cand
     return None
+
+
+def find_exhaustive_verifier_bin() -> Path | None:
+    return find_verifier_bin("invsqrt_exhaustive_verify_bin")
 
 
 def lower_inline_if_to_push_pop(src_text: str) -> tuple[str, int]:
@@ -154,18 +154,25 @@ def validate_kmx_file(
                 if not m:
                     raise ValueError(f"{kmx_path}:{line_no}: malformed REGISTER line: {line}")
                 r_idx = int(m.group(1)[1:])
-                registers[r_idx] = {"name": m.group(2), "qubits": []}
+                registers[r_idx] = {"name": m.group(2), "qubits": [], "bits": []}
                 continue
             if line.startswith("APPEND_TO_REGISTER "):
                 parts = line.split()
-                if len(parts) != 3 or not _Q_RE.match(parts[1]) or not _R_RE.match(parts[2]):
+                if len(parts) != 3 or not _R_RE.match(parts[2]):
                     raise ValueError(f"{kmx_path}:{line_no}: malformed APPEND_TO_REGISTER: {line}")
-                q_id = int(parts[1][1:])
                 r_idx = int(parts[2][1:])
-                max_q = max(max_q, q_id)
                 if r_idx not in registers:
                     raise ValueError(f"{kmx_path}:{line_no}: unknown register r{r_idx}")
-                registers[r_idx]["qubits"].append(q_id)
+                if _Q_RE.match(parts[1]):
+                    q_id = int(parts[1][1:])
+                    max_q = max(max_q, q_id)
+                    registers[r_idx]["qubits"].append(q_id)
+                elif _B_RE.match(parts[1]):
+                    b_id = int(parts[1][1:])
+                    max_b = max(max_b, b_id)
+                    registers[r_idx]["bits"].append(b_id)
+                else:
+                    raise ValueError(f"{kmx_path}:{line_no}: malformed APPEND_TO_REGISTER target: {line}")
                 continue
 
             parts = line.split()
@@ -246,7 +253,11 @@ def validate_kmx_file(
         "num_cbits": num_cbits,
         "largest_id": largest_id,
         "num_registers": len(registers),
-        "registers": {str(k): {"name": v["name"], "len": len(v["qubits"])} for k, v in registers.items()},
+        "registers": (
+            {str(k): {"name": v["name"], "len": len(v["qubits"]) or len(v["bits"])} for k, v in registers.items()}
+            if len(registers) <= 32
+            else {"count": len(registers), "first_4": [v["name"] for _, v in list(registers.items())[:4]]}
+        ),
         "n_ops": n_ops,
         "toffolis": toffolis,
         "n_hmr": n_hmr,
@@ -418,6 +429,105 @@ def run_exhaustive_invsqrt(kmx_path: Path, json_out: Path | None = None, threads
     return report
 
 
+def run_dqi_verify(kmx_path: Path, json_out: Path | None = None, shots: int = 2048, threads: int = 8) -> dict[str, Any]:
+    exe = find_verifier_bin("dqi_mbuc_verify_bin")
+    if exe is None:
+        raise FileNotFoundError("dqi_mbuc_verify_bin not found in build/; run build_win_arm64.ps1 first")
+    cmd = [
+        str(exe), str(kmx_path),
+        "--m", "4095", "--n", "70", "--degree", "12", "--modulus", "0x1053",
+        "--r", "2016", "--shots", str(shots), "--threads", str(threads),
+    ]
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        cmd += ["--json", str(json_out)]
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
+    report: dict[str, Any] = {
+        "exit_code": proc.returncode,
+        "stdout": proc.stdout.strip(),
+        "stderr": proc.stderr.strip(),
+    }
+    if json_out is not None and json_out.is_file():
+        report["metrics"] = json.loads(json_out.read_text(encoding="utf-8"))
+    return report
+
+
+def run_dfthcsos_verify(angle_dir: Path, num_vectors: int, num_angles: int = ORBITALS - 1, json_out: Path | None = None) -> dict[str, Any]:
+    exe = find_verifier_bin("dfthcsos_angle_verify_bin")
+    if exe is None:
+        raise FileNotFoundError("dfthcsos_angle_verify_bin not found in build/; run build_win_arm64.ps1 first")
+    cmd = [
+        str(exe), str(angle_dir),
+        "--num-vectors", str(num_vectors), "--num-angles", str(num_angles),
+        "--threads", "8",
+    ]
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        cmd += ["--json", str(json_out)]
+    proc = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
+    report: dict[str, Any] = {"exit_code": proc.returncode, "stdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
+    if json_out is not None and json_out.is_file():
+        report["metrics"] = json.loads(json_out.read_text(encoding="utf-8"))
+    return report
+
+
+def emit_x86_64_verify_script(out_script: Path, zip_name: str = "v64_submission_all3.zip") -> Path:
+    """Emit standalone x86_64 Linux verification harness for official kickmix.so + verifiers."""
+    script = f"""#!/usr/bin/env bash
+set -euo pipefail
+SUB_ZIP="${{1:-{zip_name}}}"
+DATA_DIR="${{QUANTUM_COMPETITION_DATA:-$(pwd)/kaggle-contest-data/google-verifiable-quantum-circuit-compilation}}"
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+
+echo "=== Verifying $SUB_ZIP against official x86_64 kickmix & verifiers ==="
+unzip -q "$SUB_ZIP" -d "$WORKDIR/sub"
+PYTHONPATH="$DATA_DIR:${{PYTHONPATH:-}}" python3 - <<'PY' "$WORKDIR/sub" "$DATA_DIR"
+import json, sys, zipfile
+from pathlib import Path
+import numpy as np
+
+sub = Path(sys.argv[1])
+data_dir = Path(sys.argv[2])
+sys.path.insert(0, str(data_dir))
+sys.path.insert(0, str(data_dir / "verifiers"))
+
+import kickmix as km
+from invsqrt import verify_submission_invsqrt as v_inv
+from dqi import verify_submission_dqi as v_dqi
+from dfthcsos import verify as v_df
+
+results = {{}}
+
+if (sub / "invsqrt.kmx").is_file():
+    c = km.Circuit.from_file(str(sub / "invsqrt.kmx"), format="kmx")
+    r_inv = v_inv.evaluate(c) if hasattr(v_inv, "evaluate") else {{"status": "loaded", "Q": c.num_qubits}}
+    results["invsqrt"] = r_inv
+    print("[invsqrt]", r_inv)
+
+if (sub / "dqi.kmx").is_file():
+    c = km.Circuit.from_file(str(sub / "dqi.kmx"), format="kmx")
+    r_dqi = v_dqi.evaluate(c) if hasattr(v_dqi, "evaluate") else {{"status": "loaded", "Q": c.num_qubits}}
+    results["dqi"] = r_dqi
+    print("[dqi]", r_dqi)
+
+if (sub / "dfthcsos" / "submission.npz").is_file():
+    with np.load(sub / "dfthcsos" / "submission.npz") as f:
+        U, W, H2_I = f["U"], f["W"], f["H2_I"]
+    R, B, _ = U.shape
+    print(f"[dfthcsos] Loaded npz R={{R}} B={{B}} C={{W.shape[2]}}")
+    fcidump = data_dir / "verifiers" / "dfthcsos" / "FeMoCo76o113e.fcidump"
+    results["dfthcsos"] = v_df.verify_submission(sub / "dfthcsos", str(fcidump))
+    print("[dfthcsos]", results["dfthcsos"])
+
+print(json.dumps(results, indent=2, default=str))
+PY
+"""
+    out_script.parent.mkdir(parents=True, exist_ok=True)
+    out_script.write_text(script, encoding="utf-8", newline="\n")
+    return out_script
+
+
 def validate_submission_zip(zip_path: Path, dfthcsos_q_cap: int = DFTHC_DEFAULT_QUBIT_CAP) -> dict[str, Any]:
     """Perform preflight zip & content validation mirroring Kaggle metric archive rules."""
     errors: list[str] = []
@@ -514,6 +624,8 @@ def build_submission_zip(
     dfthcsos_q_cap: int = DFTHC_DEFAULT_QUBIT_CAP,
     lower_push_condition: bool = False,
     skip_exhaustive: bool = False,
+    dqi_verify: bool = False,
+    dfthcsos_verify: bool = False,
     run_official_metric: bool = False,
     report_json: Path | None = None,
 ) -> dict[str, Any]:
@@ -564,8 +676,15 @@ def build_submission_zip(
             dqi_chk = validate_kmx_file(dqi_path, require_no_inline_if=lower_push_condition)
             if not dqi_chk["valid"]:
                 raise RuntimeError(f"Benchmark II syntax check FAILED: {dqi_chk['errors']}")
+            dqi_rep: dict[str, Any] = {"syntax": dqi_chk}
+            if dqi_verify:
+                dq_json = stage_dir / "dqi_verify_check.json"
+                dq_res = run_dqi_verify(dqi_path, json_out=dq_json)
+                dqi_rep["dqi_mbuc_verify"] = dq_res
+                if dq_res["exit_code"] != 0:
+                    raise RuntimeError(f"Benchmark II dqi_mbuc_verify FAILED: {dq_res['stdout']}")
             zf.write(dqi_path, arcname="dqi.kmx")
-            report["benchmarks"]["dqi"] = {"syntax": dqi_chk}
+            report["benchmarks"]["dqi"] = dqi_rep
 
         if dfthcsos_npz is not None:
             clean_npz = stage_dir / "submission.npz"
@@ -575,14 +694,27 @@ def build_submission_zip(
             zf.write(clean_npz, arcname="dfthcsos/submission.npz")
             df_report: dict[str, Any] = {"npz": npz_chk, "angles": []}
             if dfthcsos_angle_dir is not None and dfthcsos_angle_dir.is_dir():
-                angle_files = sorted(dfthcsos_angle_dir.glob("angle_k_*.kmx"))
+                angle_files = sorted(dfthcsos_angle_dir.glob("angle_k_*.kmx"), key=lambda p: int(p.stem.split("_")[-1]))
                 for af in angle_files:
                     achk = validate_kmx_file(af, qubit_cap=dfthcsos_q_cap)
                     if not achk["valid"]:
                         raise RuntimeError(f"DFTHC angle {af} FAILED: {achk['errors']}")
                     zf.write(af, arcname=f"dfthcsos/{af.name}")
                     df_report["angles"].append({"name": af.name, "num_qubits": achk["num_qubits"], "toffolis": achk["toffolis"]})
+                if dfthcsos_verify and angle_files:
+                    u_r, u_b = int(npz_chk["dims"]["R"]), int(npz_chk["dims"]["B"])
+                    num_vectors = ORBITALS + u_r * u_b
+                    df_res = run_dfthcsos_verify(
+                        dfthcsos_angle_dir, num_vectors=num_vectors, num_angles=ORBITALS - 1,
+                        json_out=stage_dir / "dfthcsos_verify_check.json",
+                    )
+                    df_report["dfthcsos_angle_verify"] = df_res
+                    if df_res["exit_code"] != 0:
+                        raise RuntimeError(f"Benchmark III dfthcsos_angle_verify FAILED: {df_res['stdout']}")
             report["benchmarks"]["dfthcsos"] = df_report
+
+    x86_script = emit_x86_64_verify_script(out_zip.parent / "verify_on_x86_64_kickmix.sh", zip_name=out_zip.name)
+    report["x86_64_verify_script"] = str(x86_script)
 
     zip_chk = validate_submission_zip(out_zip, dfthcsos_q_cap=dfthcsos_q_cap)
     report["zip_validation"] = zip_chk
@@ -600,6 +732,7 @@ def build_submission_zip(
 
 def pick_best_invsqrt_kmx() -> Path:
     for rel in (
+        "qcc_apex/kernels/invsqrt_v43_official_champ.kmx",
         "qcc_apex/kernels/invsqrt_v42_exhaustive_champ.kmx",
         "qcc_apex/kernels/invsqrt_v42_merged_q85_champ.kmx",
         "qcc_apex/kernels/invsqrt_v31_champ.kmx",
@@ -621,6 +754,8 @@ def main() -> int:
     parser.add_argument("--report-json", type=Path, default=REPO_ROOT / "iterations" / "v62_submission_preflight_report.json")
     parser.add_argument("--lower-push-condition", action="store_true")
     parser.add_argument("--skip-exhaustive", action="store_true")
+    parser.add_argument("--dqi-verify", action="store_true")
+    parser.add_argument("--dfthcsos-verify", action="store_true")
     parser.add_argument("--run-official-metric", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -679,6 +814,8 @@ def main() -> int:
         dfthcsos_q_cap=args.dfthcsos_q_cap,
         lower_push_condition=args.lower_push_condition,
         skip_exhaustive=args.skip_exhaustive,
+        dqi_verify=args.dqi_verify,
+        dfthcsos_verify=args.dfthcsos_verify,
         run_official_metric=args.run_official_metric,
         report_json=report_json,
     )
