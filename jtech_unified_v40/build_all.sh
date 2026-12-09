@@ -34,5 +34,17 @@ fi
 if [ -f methods_arx/sha256_sfs_v45.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime -I methods_wcnf methods_arx/sha256_sfs_v45.c methods_wcnf/relay_bp_core_v45.c qec_realtime/tri_machine_hal.c -lm -o build/sha256_sfs_v45_bin
 fi
+if [ -f qec_realtime/gross_w6_tri_v46.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime qec_realtime/gross_w6_tri_v46.c qec_realtime/tri_machine_hal.c -lm -o build/gross_w6_tri_v46_bin
+    if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+        gcc $ARCH_FLAGS -DJTECH_QEC_FP16=1 -I qec_realtime qec_realtime/gross_w6_tri_v46.c qec_realtime/tri_machine_hal.c -lm -o build/gross_w6_tri_v46_fp16_bin || true
+    fi
+fi
+if [ -f methods_wcnf/gf2_flip_graph_v46.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime methods_wcnf/gf2_flip_graph_v46.c -lm -o build/gf2_flip_graph_v46_bin
+fi
+if [ -f ftqc_stack/kmx_verify_v46.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/kmx_verify_v46.c -lm -o build/kmx_verify_v46_bin
+fi
 
 echo "[BUILD OK] Compiled targets in build/ ($ARCH_FLAGS)"

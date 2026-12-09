@@ -1,7 +1,7 @@
 param(
-    [string]$IterTag = "v41_zenbook_arm64",
-    [string]$Backend = "cpu",
-    [string]$QecBin = "v39",
+    [string]$IterTag = "v46_zenbook_quantum",
+    [string]$Backend = "hybrid",
+    [string]$QecBin = "v46",
     [int]$Threads = 8,
     [switch]$DryRun
 )
@@ -30,8 +30,14 @@ if ($DryRun) { $loopArgs += "--dry-run" }
 if ($LASTEXITCODE -ne 0) { throw "run_iteration_loop.py failed ($LASTEXITCODE)" }
 
 Write-Host "`n--- R=12 Memory Curve Sweep (p=0.001, 0.002, 0.003 | 128 batches = 24,576 rounds) ---"
-$r12Exe = if ($QecBin -eq "v42" -and (Test-Path "$Root\build\gross_w6_hybrid_v42_bin.exe")) {
-    "$Root\build\gross_w6_hybrid_v42_bin.exe"
+$r12Map = @{
+    "v39"      = "$Root\build\gross_w6_r12_memory_v39_bin.exe"
+    "v42"      = "$Root\build\gross_w6_hybrid_v42_bin.exe"
+    "v46"      = "$Root\build\gross_w6_tri_v46_bin.exe"
+    "v46_fp16" = "$Root\build\gross_w6_tri_v46_fp16_bin.exe"
+}
+$r12Exe = if ($r12Map.ContainsKey($QecBin) -and (Test-Path $r12Map[$QecBin])) {
+    $r12Map[$QecBin]
 } else {
     "$Root\build\gross_w6_r12_memory_v39_bin.exe"
 }

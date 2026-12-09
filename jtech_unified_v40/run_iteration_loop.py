@@ -200,16 +200,40 @@ def run_track_c_qldpc_and_kernels(n_threads: int, qec_bin: str) -> dict:
     r100_stats = _parse_qec_line(qec_r100_line)
 
     # Gate 3b: R=12 memory curve at p=0.001 & p=0.002 (24,576 rounds each)
-    r12_stem = "gross_w6_hybrid_v42_bin" if qec_bin == "v42" else "gross_w6_r12_memory_v39_bin"
+    r12_map = {
+        "v39": "gross_w6_r12_memory_v39_bin",
+        "v42": "gross_w6_hybrid_v42_bin",
+        "v46": "gross_w6_tri_v46_bin",
+        "v46_fp16": "gross_w6_tri_v46_fp16_bin",
+    }
+    r12_stem = r12_map[qec_bin]
     out_r12_p001 = run_bin(r12_stem, ["0.001", "128", str(n_threads)]).strip().splitlines()[-1]
     out_r12_p002 = run_bin(r12_stem, ["0.002", "128", str(n_threads)]).strip().splitlines()[-1]
     r12_001 = _parse_qec_line(out_r12_p001)
     r12_002 = _parse_qec_line(out_r12_p002)
 
     kmx_files = sorted((ROOT / "ftqc_stack" / "kernels").glob("*.kmx"))
+    kmx_verified = 0
+    kmx_hmr_errs = -1
+    kmx_bin = None
+    for cand in (ROOT / "build" / "kmx_verify_v46_bin.exe", ROOT / "build" / "kmx_verify_v46_bin"):
+        if cand.exists():
+            kmx_bin = cand
+            break
+    if kmx_bin is not None:
+        kmx_out = run_bin(kmx_bin.stem, [str(ROOT / "ftqc_stack" / "kernels"), "--batches", "2", "--threads", str(n_threads), "--quiet"])
+        mk = re.search(r"syntax_ok=(\d+)/(\d+)\s+phase_ok=(\d+)/(\d+)\s+hmr_phase_errs=(\d+)\s+gf2_fail=(\d+)", kmx_out)
+        assert mk, f"Gate 3c failed to parse kmx_verify output: {kmx_out}"
+        assert mk.group(1) == mk.group(2) and mk.group(3) == mk.group(4), f"Gate 3c KMX check failed: {kmx_out}"
+        assert int(mk.group(5)) == 0 and int(mk.group(6)) == 0, f"Gate 3c KMX phase/gf2 error: {kmx_out}"
+        kmx_verified = int(mk.group(3))
+        kmx_hmr_errs = int(mk.group(5))
+
     return {
         "status": "PASS",
         "certified_kmx_count": len(kmx_files),
+        "kmx_verified_count": kmx_verified,
+        "kmx_hmr_phase_errs": kmx_hmr_errs,
         "r12_bin": r12_stem,
         "w6_stream_r100_p002": qec_r100_line,
         "w6_r12_p001": out_r12_p001,
@@ -226,7 +250,7 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=min(os.cpu_count() or 2, 16))
     ap.add_argument("--backend", choices=["cpu", "opencl", "hybrid"], default="cpu")
     ap.add_argument("--worker-lib", default=None, help="Explicit Track A shared library path")
-    ap.add_argument("--qec-bin", choices=["v39", "v42"], default="v39")
+    ap.add_argument("--qec-bin", choices=["v39", "v42", "v46", "v46_fp16"], default="v46")
     ap.add_argument("--dry-run", action="store_true", help="Do not append to iterations/history.jsonl")
     ap.add_argument("--strict-regression", action="store_true", help="Fail if >5% slower vs prior same-host/backend row")
     args = ap.parse_args()
@@ -244,7 +268,7 @@ def main() -> None:
         print(f"    {ln}")
 
     tc = run_track_c_qldpc_and_kernels(args.threads, args.qec_bin)
-    print(f"  [TRACK C: GROSS W=6 QEC ({tc['r12_bin']}) + KERNELS] PASS | kernels={tc['certified_kmx_count']}")
+    print(f"  [TRACK C: GROSS W=6 QEC ({tc['r12_bin']}) + KERNELS] PASS | kernels={tc['certified_kmx_count']} (verified={tc['kmx_verified_count']}, hmr_err={tc['kmx_hmr_phase_errs']})")
     print(f"    {tc['w6_stream_r100_p002']}")
     print(f"    {tc['w6_r12_p001']}")
     print(f"    {tc['w6_r12_p002']}")

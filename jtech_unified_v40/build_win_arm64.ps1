@@ -123,5 +123,15 @@ if (Test-Path "methods_wcnf\relay_bp_opencl_v45.c") {
 if (Test-Path "methods_arx\sha256_sfs_v45.c") {
     Invoke-BuildTarget -OutPath "build\sha256_sfs_v45_bin.exe" -Sources @("methods_arx\sha256_sfs_v45.c", "methods_wcnf\relay_bp_core_v45.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-I", "methods_wcnf")
 }
+if (Test-Path "qec_realtime\gross_w6_tri_v46.c") {
+    Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46_bin.exe" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c")
+    Invoke-BuildTarget -OutPath "build\gross_w6_tri_v46_fp16_bin.exe" -Sources @("qec_realtime\gross_w6_tri_v46.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-DJTECH_QEC_FP16=1")
+}
+if (Test-Path "methods_wcnf\gf2_flip_graph_v46.c") {
+    Invoke-BuildTarget -OutPath "build\gf2_flip_graph_v46_bin.exe" -Sources @("methods_wcnf\gf2_flip_graph_v46.c")
+}
+if (Test-Path "ftqc_stack\kmx_verify_v46.c") {
+    Invoke-BuildTarget -OutPath "build\kmx_verify_v46_bin.exe" -Sources @("ftqc_stack\kmx_verify_v46.c")
+}
 
 Write-Host "[BUILD WIN ARM64 COMPLETE]"
