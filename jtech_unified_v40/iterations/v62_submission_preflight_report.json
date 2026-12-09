@@ -1,0 +1,163 @@
+{
+  "out_zip": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\v62_preflight_test.zip",
+  "lower_push_condition": false,
+  "benchmarks": {
+    "invsqrt": {
+      "syntax": {
+        "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v42_exhaustive_champ.kmx",
+        "valid": true,
+        "errors": [],
+        "warnings": [
+          "circuit uses 4145 inline `if bK` clauses; verify official `kickmix` parser or convert with `--lower-push-condition` to `PUSH_CONDITION`/`POP_CONDITION`"
+        ],
+        "num_qubits": 86,
+        "num_cbits": 1326,
+        "largest_id": 1325,
+        "num_registers": 1,
+        "registers": {
+          "0": {
+            "name": "x",
+            "len": 22
+          }
+        },
+        "n_ops": 19286,
+        "toffolis": 1774,
+        "n_hmr": 1326,
+        "n_zpow": 36,
+        "n_inline_if": 4145,
+        "n_push_pop": 0
+      },
+      "converted_inline_if": 0,
+      "exhaustive_4m": {
+        "exit_code": 0,
+        "stdout": "INVSQRT_EXHAUSTIVE: file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v42_exhaustive_champ.kmx threads=8 tested=4194303/4194303 passed=PASS failed=0 x_errs=0 anc_errs=0 hmr_errs=0 tol_errs=0 Q=86 toff=1774 t_rot=1 n_fine=33 t_total=934.38 C_equiv=2007.60 Q_times_C=172653.3 speedup=12.0286x max_rel=2^-24.1439 (worst_rel_x=1056470) min_margin=4.634709e-12 (worst_margin_x=2142643) inline_if=4145 push_pop=0 elapsed=0.405s",
+        "stderr": "",
+        "metrics": {
+          "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v42_exhaustive_champ.kmx",
+          "threads": 8,
+          "n_tested": 4194303,
+          "limit_x": 4194303,
+          "passed": true,
+          "n_failed": 0,
+          "n_x_errs": 0,
+          "n_anc_errs": 0,
+          "n_hmr_errs": 0,
+          "n_tol_errs": 0,
+          "n_cond_nondiag_errs": 0,
+          "Q": 86,
+          "toffolis": 1774,
+          "t_rot_fixed": 1,
+          "n_fine_zpow": 33,
+          "n_hmr": 1326,
+          "t_total": 934.384922,
+          "C_equiv": 2007.596231,
+          "Q_times_C": 172653.276,
+          "speedup": 12.028583,
+          "max_rel_err": 5.394744447696e-08,
+          "max_rel_log2": -24.14387,
+          "worst_rel_x": 1056470,
+          "min_margin": 4.634708940196e-12,
+          "worst_margin_x": 2142643,
+          "inline_if_count": 4145,
+          "push_pop_count": 0,
+          "first_fail_x": 0,
+          "elapsed_sec": 0.405
+        }
+      }
+    },
+    "dfthcsos": {
+      "npz": {
+        "file": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\_kaggle_stage\\submission.npz",
+        "valid": true,
+        "errors": [],
+        "dims": {
+          "R": 2,
+          "B": 2,
+          "C": 2
+        },
+        "total_bytes": 26544,
+        "max_bytes": 67108864,
+        "arrays": {
+          "U": {
+            "shape": [
+              2,
+              2,
+              76
+            ],
+            "dtype": "float64",
+            "nbytes": 2432,
+            "fortran": false
+          },
+          "W": {
+            "shape": [
+              2,
+              2,
+              2
+            ],
+            "dtype": "float64",
+            "nbytes": 64,
+            "fortran": false
+          },
+          "H2_I": {
+            "shape": [
+              2,
+              2
+            ],
+            "dtype": "float64",
+            "nbytes": 32,
+            "fortran": false
+          },
+          "H1_I": {
+            "shape": [],
+            "dtype": "float64",
+            "nbytes": 8,
+            "fortran": false
+          },
+          "Hsym_lower": {
+            "shape": [
+              2926
+            ],
+            "dtype": "float64",
+            "nbytes": 23408,
+            "fortran": false
+          },
+          "tree_edges": {
+            "shape": [
+              75,
+              2
+            ],
+            "dtype": "int32",
+            "nbytes": 600,
+            "fortran": false
+          }
+        }
+      },
+      "angles": []
+    }
+  },
+  "zip_validation": {
+    "zip_path": "C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\artifacts\\v62_preflight_test.zip",
+    "valid": true,
+    "errors": [],
+    "entry_count": 2,
+    "has_invsqrt": true,
+    "has_dqi": false,
+    "has_dfthcsos_npz": true,
+    "dfthcsos_angle_count": 0,
+    "dfthcsos_q_cap": 384
+  },
+  "official_metric": {
+    "available": false,
+    "missing_modules": [
+      "kickmix",
+      "verifiers",
+      "metric"
+    ],
+    "note": "Install Kaggle competition runtime (kickmix + verifiers + QUANTUM_COMPETITION_DATA) to score end-to-end."
+  },
+  "push_pop_roundtrip_check": {
+    "zip_valid": true,
+    "converted_inline_if": 4145,
+    "exhaustive_exit_code": 0
+  }
+}

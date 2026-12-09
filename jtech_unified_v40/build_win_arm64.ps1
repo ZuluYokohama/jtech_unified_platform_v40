@@ -144,6 +144,9 @@ if (Test-Path "ftqc_stack\kmx_verify_v46.c") {
 if (Test-Path "ftqc_stack\kmb_tri_hal_verify.c") {
     Invoke-BuildTarget -OutPath "build\kmb_tri_hal_verify.exe" -Sources @("ftqc_stack\kmb_tri_hal_verify.c", "qec_realtime\tri_machine_hal.c")
 }
+if (Test-Path "ftqc_stack\invsqrt_exhaustive_verify.c") {
+    Invoke-BuildTarget -OutPath "build\invsqrt_exhaustive_verify_bin.exe" -Sources @("ftqc_stack\invsqrt_exhaustive_verify.c")
+}
 if (Test-Path "qcc_apex\dfthc_anf_accel_v58.c") {
     Invoke-BuildTarget -OutPath "build\dfthc_anf_accel_v58.exe" -Sources @("qcc_apex\dfthc_anf_accel_v58.c")
 }
