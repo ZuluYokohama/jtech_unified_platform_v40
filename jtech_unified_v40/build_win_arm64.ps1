@@ -114,5 +114,14 @@ if (Test-Path "methods_arx\arx_rebound_opencl.c") {
 if (Test-Path "qec_realtime\wcnf_relay_bp_v44.c") {
     Invoke-BuildTarget -OutPath "build\wcnf_relay_bp_v44_bin.exe" -Sources @("qec_realtime\wcnf_relay_bp_v44.c", "qec_realtime\tri_machine_hal.c")
 }
+if (Test-Path "methods_wcnf\relay_bp_core_v45.c") {
+    Invoke-BuildTarget -OutPath "build\relay_bp_core_v45_bin.exe" -Sources @("methods_wcnf\relay_bp_core_v45.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-DRELAY_BP_CLI_MAIN", "-I", "methods_wcnf")
+}
+if (Test-Path "methods_wcnf\relay_bp_opencl_v45.c") {
+    Invoke-BuildTarget -OutPath "build\relay_bp_opencl_v45_bin.exe" -Sources @("methods_wcnf\relay_bp_opencl_v45.c", "methods_wcnf\relay_bp_core_v45.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-I", "methods_wcnf")
+}
+if (Test-Path "methods_arx\sha256_sfs_v45.c") {
+    Invoke-BuildTarget -OutPath "build\sha256_sfs_v45_bin.exe" -Sources @("methods_arx\sha256_sfs_v45.c", "methods_wcnf\relay_bp_core_v45.c", "qec_realtime\tri_machine_hal.c") -ExtraFlags @("-I", "methods_wcnf")
+}
 
 Write-Host "[BUILD WIN ARM64 COMPLETE]"

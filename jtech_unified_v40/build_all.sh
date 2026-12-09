@@ -28,5 +28,11 @@ fi
 if [ -f qec_realtime/wcnf_relay_bp_v44.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime qec_realtime/wcnf_relay_bp_v44.c qec_realtime/tri_machine_hal.c -lm -o build/wcnf_relay_bp_v44_bin
 fi
+if [ -f methods_wcnf/relay_bp_core_v45.c ]; then
+    gcc $ARCH_FLAGS -DRELAY_BP_CLI_MAIN -I qec_realtime -I methods_wcnf methods_wcnf/relay_bp_core_v45.c qec_realtime/tri_machine_hal.c -lm -o build/relay_bp_core_v45_bin
+fi
+if [ -f methods_arx/sha256_sfs_v45.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime -I methods_wcnf methods_arx/sha256_sfs_v45.c methods_wcnf/relay_bp_core_v45.c qec_realtime/tri_machine_hal.c -lm -o build/sha256_sfs_v45_bin
+fi
 
 echo "[BUILD OK] Compiled targets in build/ ($ARCH_FLAGS)"
