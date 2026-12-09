@@ -1,0 +1,13 @@
+﻿{
+    "version":  "v45_zenbook_arm64",
+    "host_os":  "Windows_ARM64",
+    "free_ram_gb":  5.82,
+    "threads":  8,
+    "backend":  "hybrid",
+    "qec_bin":  "v39",
+    "r12_memory_curve":  [
+                             "V39_BRAVYI_R12_MEMORY[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14013 t2_relay=64 t3_osd=259 log_err=0 (pL_cyc=0.000e+00) latency=16.937us/round",
+                             "V39_BRAVYI_R12_MEMORY[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13067 t2_relay=366 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=51.374us/round",
+                             "V39_BRAVYI_R12_MEMORY[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01]: p=0.0030 streams=2048 rounds=24576 syn_viol=0 t1_16way=11606 t2_relay=872 t3_osd=1858 log_err=0 (pL_cyc=0.000e+00) latency=96.590us/round"
+                         ]
+}

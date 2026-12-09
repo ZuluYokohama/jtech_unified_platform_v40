@@ -5,9 +5,11 @@ for distributed Track A work-slice dispatch and Stratum V1 share receipts.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import hmac
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -70,3 +72,29 @@ class Ledger:
         with out.open("w", encoding="utf-8") as fh:
             for ev in self.events:
                 fh.write(json.dumps(ev, sort_keys=True) + "\n")
+
+    @classmethod
+    def load_jsonl(cls, path: str | Path, secret_key: bytes = b"jtech-sheaf-v44-dev-key") -> "Ledger":
+        ledger = cls(secret_key=secret_key)
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+        ledger.events = [json.loads(ln) for ln in lines if ln.strip()]
+        return ledger
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Verify or inspect an HMAC-SHA256 chained sheaf_verify Ledger JSONL.")
+    ap.add_argument("--verify", type=Path, required=True, help="Path to Ledger .jsonl file")
+    ap.add_argument("--key", default="jtech-sheaf-v44-dev-key", help="HMAC secret key")
+    args = ap.parse_args()
+
+    ledger = Ledger.load_jsonl(args.verify, secret_key=args.key.encode("utf-8"))
+    ok, count, reason = ledger.verify_chain()
+    if ok:
+        print(f"[PASS] sheaf_verify.Ledger: verified={count} events in {args.verify}")
+        return 0
+    print(f"[FAIL] sheaf_verify.Ledger: broken at seq={count} ({reason})", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
