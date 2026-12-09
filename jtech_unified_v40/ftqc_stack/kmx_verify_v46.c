@@ -8,6 +8,7 @@
 #include "platform_compat.h"
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,49 @@
 #if defined(_OPENMP)
 #include <omp.h>
 #endif
+
+#if defined(__AVX512F__)
+  #include <immintrin.h>
+  typedef __m512i KmxSimd;
+  #define KMX_SIMD_WORDS 8
+  #define KMX_SIMD_NAME "AVX512-512way"
+  static inline KmxSimd ksimd_zero(void) { return _mm512_setzero_si512(); }
+  static inline KmxSimd ksimd_ones(void) { return _mm512_set1_epi64(-1LL); }
+  static inline KmxSimd ksimd_xor(KmxSimd a, KmxSimd b) { return _mm512_xor_si512(a, b); }
+  static inline KmxSimd ksimd_and(KmxSimd a, KmxSimd b) { return _mm512_and_si512(a, b); }
+  static inline KmxSimd ksimd_load(const uint64_t *p) { return _mm512_loadu_si512((const void *)p); }
+  static inline int ksimd_nonzero(KmxSimd a) { return _mm512_cmpneq_epi64_mask(a, _mm512_setzero_si512()) != 0; }
+  static inline uint64_t ksimd_popcnt(KmxSimd a) {
+      uint64_t buf[8]; _mm512_storeu_si512((void *)buf, a);
+      uint64_t s = 0; for (int k = 0; k < 8; ++k) s += (uint64_t)__builtin_popcountll(buf[k]); return s;
+  }
+#elif (defined(__aarch64__) || defined(_M_ARM64)) && (defined(__clang__) || !defined(_MSC_VER))
+  #include <arm_neon.h>
+  typedef uint64x2_t KmxSimd;
+  #define KMX_SIMD_WORDS 2
+  #define KMX_SIMD_NAME "ARM64-NEON-128way"
+  static inline KmxSimd ksimd_zero(void) { return vdupq_n_u64(0ULL); }
+  static inline KmxSimd ksimd_ones(void) { return vdupq_n_u64(~0ULL); }
+  static inline KmxSimd ksimd_xor(KmxSimd a, KmxSimd b) { return veorq_u64(a, b); }
+  static inline KmxSimd ksimd_and(KmxSimd a, KmxSimd b) { return vandq_u64(a, b); }
+  static inline KmxSimd ksimd_load(const uint64_t *p) { return vld1q_u64(p); }
+  static inline int ksimd_nonzero(KmxSimd a) { return (vgetq_lane_u64(a, 0) | vgetq_lane_u64(a, 1)) != 0ULL; }
+  static inline uint64_t ksimd_popcnt(KmxSimd a) {
+      return (uint64_t)__builtin_popcountll(vgetq_lane_u64(a, 0)) + (uint64_t)__builtin_popcountll(vgetq_lane_u64(a, 1));
+  }
+#else
+  typedef uint64_t KmxSimd;
+  #define KMX_SIMD_WORDS 1
+  #define KMX_SIMD_NAME "Scalar-64way"
+  static inline KmxSimd ksimd_zero(void) { return 0ULL; }
+  static inline KmxSimd ksimd_ones(void) { return ~0ULL; }
+  static inline KmxSimd ksimd_xor(KmxSimd a, KmxSimd b) { return a ^ b; }
+  static inline KmxSimd ksimd_and(KmxSimd a, KmxSimd b) { return a & b; }
+  static inline KmxSimd ksimd_load(const uint64_t *p) { return *p; }
+  static inline int ksimd_nonzero(KmxSimd a) { return a != 0ULL; }
+  static inline uint64_t ksimd_popcnt(KmxSimd a) { return (uint64_t)__builtin_popcountll(a); }
+#endif
+#define KMX_SIMD_LANES (KMX_SIMD_WORDS * 64)
 
 #if defined(_WIN32)
   #include <windows.h>
@@ -31,7 +75,10 @@ typedef enum {
     OP_HMR = 4,
     OP_CZ_IF = 5,
     OP_Z_IF = 6,
-    OP_CZ = 7
+    OP_CZ = 7,
+    OP_CSWAP = 8,
+    OP_Z_POW = 9,
+    OP_R = 10
 } KmxOp;
 
 typedef struct {
@@ -67,10 +114,14 @@ typedef struct {
     uint64_t cnt_x;
     uint64_t cnt_cx;
     uint64_t cnt_ccx;
+    uint64_t cnt_cswap;
     uint64_t cnt_hmr;
     uint64_t cnt_cz_if;
     uint64_t cnt_cz;
     uint64_t cnt_z_if;
+    uint64_t cnt_z_pow;
+    uint64_t cnt_r;
+    uint64_t t_3q;
     uint64_t total_gates;
     uint32_t depth;
     uint32_t ccx_depth;
@@ -291,6 +342,32 @@ static int parse_kmx_file(const char *path, const char *fname, KmxCircuit *c) {
             if (g.a + 1 > max_q_plus1) max_q_plus1 = g.a + 1;
             if (g.b + 1 > max_q_plus1) max_q_plus1 = g.b + 1;
             if (g.c + 1 > max_q_plus1) max_q_plus1 = g.c + 1;
+        } else if (strcmp(toks[0], "CSWAP") == 0) {
+            if (nt != 4 || parse_prefixed_u32(toks[1], 'q', &g.a) != 0 || parse_prefixed_u32(toks[2], 'q', &g.b) != 0 ||
+                parse_prefixed_u32(toks[3], 'q', &g.c) != 0 || g.a == g.b || g.a == g.c || g.b == g.c) {
+                ok = 0; snprintf(c->err_msg, sizeof(c->err_msg), "line %u: bad CSWAP", ln); break;
+            }
+            g.op = OP_CSWAP; c->cnt_cswap++;
+            if (g.a + 1 > max_q_plus1) max_q_plus1 = g.a + 1;
+            if (g.b + 1 > max_q_plus1) max_q_plus1 = g.b + 1;
+            if (g.c + 1 > max_q_plus1) max_q_plus1 = g.c + 1;
+        } else if (strcmp(toks[0], "Z_POW") == 0) {
+            char *ep = NULL;
+            if (nt != 3 || parse_prefixed_u32(toks[1], 'q', &g.a) != 0) {
+                ok = 0; snprintf(c->err_msg, sizeof(c->err_msg), "line %u: bad Z_POW", ln); break;
+            }
+            double ang = strtod(toks[2], &ep);
+            if (ep == toks[2] || *ep != '\0' || !isfinite(ang)) {
+                ok = 0; snprintf(c->err_msg, sizeof(c->err_msg), "line %u: bad Z_POW angle", ln); break;
+            }
+            g.op = OP_Z_POW; c->cnt_z_pow++;
+            if (g.a + 1 > max_q_plus1) max_q_plus1 = g.a + 1;
+        } else if (strcmp(toks[0], "R") == 0) {
+            if (nt != 2 || parse_prefixed_u32(toks[1], 'q', &g.a) != 0) {
+                ok = 0; snprintf(c->err_msg, sizeof(c->err_msg), "line %u: bad R", ln); break;
+            }
+            g.op = OP_R; c->cnt_r++;
+            if (g.a + 1 > max_q_plus1) max_q_plus1 = g.a + 1;
         } else if (strcmp(toks[0], "HMR") == 0) {
             if (nt != 3 || parse_prefixed_u32(toks[1], 'q', &g.a) != 0 || parse_prefixed_u32(toks[2], 'b', &g.cb) != 0) {
                 ok = 0; snprintf(c->err_msg, sizeof(c->err_msg), "line %u: bad HMR", ln); break;
@@ -355,10 +432,11 @@ static int parse_kmx_file(const char *path, const char *fname, KmxCircuit *c) {
 
     c->n_qubits = max_q_plus1 > 0 ? max_q_plus1 : 1;
     c->n_cbits = max_b_plus1;
-    c->total_gates = c->cnt_x + c->cnt_cx + c->cnt_ccx + c->cnt_hmr + c->cnt_cz_if + c->cnt_cz + c->cnt_z_if;
-    c->t_textbook = 7ULL * c->cnt_ccx;
-    uint64_t hmr_and = (c->cnt_ccx < c->cnt_hmr) ? c->cnt_ccx : c->cnt_hmr;
-    c->t_hmr_lb = 4ULL * hmr_and + 7ULL * (c->cnt_ccx - hmr_and);
+    c->t_3q = c->cnt_ccx + c->cnt_cswap;
+    c->total_gates = c->cnt_x + c->cnt_cx + c->cnt_ccx + c->cnt_cswap + c->cnt_hmr + c->cnt_cz_if + c->cnt_cz + c->cnt_z_if + c->cnt_z_pow + c->cnt_r;
+    c->t_textbook = 7ULL * c->t_3q;
+    uint64_t hmr_and = (c->t_3q < c->cnt_hmr) ? c->t_3q : c->cnt_hmr;
+    c->t_hmr_lb = 4ULL * hmr_and + 7ULL * (c->t_3q - hmr_and);
 
     c->q_touched = (uint8_t *)calloc(c->n_qubits, 1);
     c->q_in_reg  = (uint8_t *)calloc(c->n_qubits, 1);
@@ -381,17 +459,17 @@ static int parse_kmx_file(const char *path, const char *fname, KmxCircuit *c) {
     for (size_t i = 0; i < c->n_gates; ++i) {
         const KmxGate *g = &c->gates[i];
         c->q_touched[g->a] = 1;
-        if (g->op == OP_CX || g->op == OP_CCX || g->op == OP_CZ || g->op == OP_CZ_IF) c->q_touched[g->b] = 1;
-        if (g->op == OP_CCX) c->q_touched[g->c] = 1;
+        if (g->op == OP_CX || g->op == OP_CZ || g->op == OP_CZ_IF || g->op == OP_CCX || g->op == OP_CSWAP) c->q_touched[g->b] = 1;
+        if (g->op == OP_CCX || g->op == OP_CSWAP) c->q_touched[g->c] = 1;
 
-        if (g->op == OP_X) {
+        if (g->op == OP_X || g->op == OP_Z_POW || g->op == OP_R) {
             qd[g->a] += 1;
             if (qd[g->a] > max_d) max_d = qd[g->a];
         } else if (g->op == OP_CX || g->op == OP_CZ) {
             uint32_t d = (qd[g->a] > qd[g->b] ? qd[g->a] : qd[g->b]) + 1;
             qd[g->a] = qd[g->b] = d;
             if (d > max_d) max_d = d;
-        } else if (g->op == OP_CCX) {
+        } else if (g->op == OP_CCX || g->op == OP_CSWAP) {
             uint32_t d = qd[g->a];
             if (qd[g->b] > d) d = qd[g->b];
             if (qd[g->c] > d) d = qd[g->c];
@@ -442,55 +520,72 @@ static void run_bitslice_sim(
     uint64_t *hmr_errs_out, uint64_t *reuse_errs_out, uint32_t *dirty_anc_out,
     uint32_t *first_bad_cb, uint32_t *first_bad_line
 ) {
-    uint64_t *qs = (uint64_t *)malloc((size_t)c->n_qubits * sizeof(uint64_t));
+    KmxSimd *qs = (KmxSimd *)malloc((size_t)c->n_qubits * sizeof(KmxSimd));
     size_t nb = c->n_cbits > 0 ? (size_t)c->n_cbits : 1;
-    uint64_t *pp = (uint64_t *)malloc(nb * sizeof(uint64_t));
+    KmxSimd *pp = (KmxSimd *)malloc(nb * sizeof(KmxSimd));
     uint8_t  *ba = (uint8_t *)malloc(nb);
     uint32_t *hl = (uint32_t *)malloc(nb * sizeof(uint32_t));
     uint64_t hmr_e = 0, reuse_e = 0;
     uint32_t max_dirty = 0;
     uint32_t f_cb = UINT32_MAX, f_ln = 0;
+    const KmxSimd k_ones = ksimd_ones();
+    const KmxSimd k_zero = ksimd_zero();
 
     for (int b = 0; b < batches; ++b) {
         uint64_t rng = 0x460020261208ULL ^ ((uint64_t)(b + 1) * 0x9E3779B97F4A7C15ULL);
-        memset(qs, 0, (size_t)c->n_qubits * sizeof(uint64_t));
-        memset(pp, 0, nb * sizeof(uint64_t));
-        memset(ba, 0, nb);
-        memset(hl, 0, nb * sizeof(uint32_t));
         for (uint32_t q = 0; q < c->n_qubits; ++q) {
             int init = inputs_only ? c->q_in_reg[q] : (c->q_in_reg[q] || c->q_out_reg[q]);
-            if (init) qs[q] = splitmix64(&rng);
+            if (init) {
+                uint64_t lanes[KMX_SIMD_WORDS];
+                for (int w = 0; w < KMX_SIMD_WORDS; ++w) lanes[w] = splitmix64(&rng);
+                qs[q] = ksimd_load(lanes);
+            } else {
+                qs[q] = k_zero;
+            }
         }
+        for (size_t k = 0; k < nb; ++k) pp[k] = k_zero;
+        memset(ba, 0, nb);
+        memset(hl, 0, nb * sizeof(uint32_t));
         for (size_t i = 0; i < c->n_gates; ++i) {
             const KmxGate *g = &c->gates[i];
             switch (g->op) {
-                case OP_X:     qs[g->a] ^= ~0ULL; break;
-                case OP_CX:    qs[g->b] ^= qs[g->a]; break;
-                case OP_CCX:   qs[g->c] ^= (qs[g->a] & qs[g->b]); break;
+                case OP_X:     qs[g->a] = ksimd_xor(qs[g->a], k_ones); break;
+                case OP_CX:    qs[g->b] = ksimd_xor(qs[g->b], qs[g->a]); break;
+                case OP_CCX:   qs[g->c] = ksimd_xor(qs[g->c], ksimd_and(qs[g->a], qs[g->b])); break;
+                case OP_CSWAP: {
+                    KmxSimd diff = ksimd_and(ksimd_xor(qs[g->b], qs[g->c]), qs[g->a]);
+                    qs[g->b] = ksimd_xor(qs[g->b], diff);
+                    qs[g->c] = ksimd_xor(qs[g->c], diff);
+                    break;
+                }
+                case OP_Z_POW: break;
+                case OP_R:
+                    if (ksimd_nonzero(qs[g->a])) max_dirty++;
+                    break;
                 case OP_HMR:
-                    if (ba[g->cb] && pp[g->cb] != 0ULL) {
-                        reuse_e += (uint64_t)__builtin_popcountll(pp[g->cb]);
+                    if (ba[g->cb] && ksimd_nonzero(pp[g->cb])) {
+                        reuse_e += ksimd_popcnt(pp[g->cb]);
                         if (f_cb == UINT32_MAX) { f_cb = g->cb; f_ln = hl[g->cb]; }
                     }
                     pp[g->cb] = qs[g->a];
                     ba[g->cb] = 1;
                     hl[g->cb] = g->line_no;
-                    qs[g->a] = 0ULL;
+                    qs[g->a] = k_zero;
                     break;
-                case OP_CZ_IF: pp[g->cb] ^= (qs[g->a] & qs[g->b]); break;
-                case OP_Z_IF:  pp[g->cb] ^= qs[g->a]; break;
+                case OP_CZ_IF: pp[g->cb] = ksimd_xor(pp[g->cb], ksimd_and(qs[g->a], qs[g->b])); break;
+                case OP_Z_IF:  pp[g->cb] = ksimd_xor(pp[g->cb], qs[g->a]); break;
                 case OP_CZ:    break;
             }
         }
         for (uint32_t cb = 0; cb < c->n_cbits; ++cb) {
-            if (ba[cb] && pp[cb] != 0ULL) {
-                hmr_e += (uint64_t)__builtin_popcountll(pp[cb]);
+            if (ba[cb] && ksimd_nonzero(pp[cb])) {
+                hmr_e += ksimd_popcnt(pp[cb]);
                 if (f_cb == UINT32_MAX) { f_cb = cb; f_ln = hl[cb]; }
             }
         }
         uint32_t dirty = 0;
         for (uint32_t q = 0; q < c->n_qubits; ++q) {
-            if (!c->q_in_reg[q] && !c->q_out_reg[q] && qs[q] != 0ULL) dirty++;
+            if (!c->q_in_reg[q] && !c->q_out_reg[q] && ksimd_nonzero(qs[q])) dirty++;
         }
         if (dirty > max_dirty) max_dirty = dirty;
     }
@@ -572,6 +667,13 @@ static int verify_gf2k_circuit(const KmxCircuit *c, int k, uint32_t poly, uint64
                 case OP_X:     qs[g->a] ^= ~0ULL; break;
                 case OP_CX:    qs[g->b] ^= qs[g->a]; break;
                 case OP_CCX:   qs[g->c] ^= (qs[g->a] & qs[g->b]); break;
+                case OP_CSWAP: {
+                    uint64_t diff = (qs[g->b] ^ qs[g->c]) & qs[g->a];
+                    qs[g->b] ^= diff; qs[g->c] ^= diff;
+                    break;
+                }
+                case OP_Z_POW: break;
+                case OP_R:     if (qs[g->a] & active) max_dirty++; break;
                 case OP_HMR:
                     if (ba[g->cb] && (pp[g->cb] & active)) hmr_e += (uint64_t)__builtin_popcountll(pp[g->cb] & active);
                     pp[g->cb] = qs[g->a]; ba[g->cb] = 1; qs[g->a] = 0ULL;
@@ -685,9 +787,9 @@ static void write_json_report(const char *path, KmxCircuit *res, int n_files, do
                     "      \"file\": \"%s\", \"syntax_ok\": %s, \"err_msg\": \"%s\",\n"
                     "      \"n_qubits\": %u, \"active_qubits\": %u, \"n_cbits\": %u,\n"
                     "      \"tag_q\": %d, \"tag_t\": %d,\n"
-                    "      \"gates\": {\"x\": %llu, \"cx\": %llu, \"ccx\": %llu, \"hmr\": %llu, \"cz_if\": %llu, \"cz\": %llu, \"z_if\": %llu, \"total\": %llu},\n"
+                    "      \"gates\": {\"x\": %llu, \"cx\": %llu, \"ccx\": %llu, \"cswap\": %llu, \"t_3q\": %llu, \"hmr\": %llu, \"cz_if\": %llu, \"cz\": %llu, \"z_if\": %llu, \"z_pow\": %llu, \"r\": %llu, \"total\": %llu},\n"
                     "      \"depth\": %u, \"ccx_depth\": %u, \"t_textbook\": %llu, \"t_hmr_lb\": %llu,\n"
-                    "      \"batches\": %d, \"all_regs_hmr_errs\": %llu, \"all_regs_reuse_errs\": %llu, \"all_regs_dirty_anc\": %u,\n"
+                    "      \"batches\": %d, \"lanes_per_batch\": %d, \"all_regs_hmr_errs\": %llu, \"all_regs_reuse_errs\": %llu, \"all_regs_dirty_anc\": %u,\n"
                     "      \"ran_inputs_only\": %s, \"inputs_only_hmr_errs\": %llu, \"inputs_only_reuse_errs\": %llu, \"inputs_only_dirty_anc\": %u,\n"
                     "      \"first_bad_cb\": %u, \"first_bad_line\": %u,\n"
                     "      \"gf2_checked\": %s, \"gf2_k\": %d, \"gf2_pairs\": %llu, \"gf2_mismatches\": %llu,\n"
@@ -695,10 +797,12 @@ static void write_json_report(const char *path, KmxCircuit *res, int n_files, do
                 c->filename, c->syntax_ok ? "true" : "false", c->err_msg,
                 c->n_qubits, c->active_qubits, c->n_cbits, c->tag_q, c->tag_t,
                 (unsigned long long)c->cnt_x, (unsigned long long)c->cnt_cx, (unsigned long long)c->cnt_ccx,
+                (unsigned long long)c->cnt_cswap, (unsigned long long)c->t_3q,
                 (unsigned long long)c->cnt_hmr, (unsigned long long)c->cnt_cz_if, (unsigned long long)c->cnt_cz,
-                (unsigned long long)c->cnt_z_if, (unsigned long long)c->total_gates,
+                (unsigned long long)c->cnt_z_if, (unsigned long long)c->cnt_z_pow, (unsigned long long)c->cnt_r,
+                (unsigned long long)c->total_gates,
                 c->depth, c->ccx_depth, (unsigned long long)c->t_textbook, (unsigned long long)c->t_hmr_lb,
-                c->batches, (unsigned long long)c->all_hmr_errs, (unsigned long long)c->all_reuse_errs, c->all_dirty_anc,
+                c->batches, KMX_SIMD_LANES, (unsigned long long)c->all_hmr_errs, (unsigned long long)c->all_reuse_errs, c->all_dirty_anc,
                 c->ran_inputs_only ? "true" : "false", (unsigned long long)c->in_hmr_errs, (unsigned long long)c->in_reuse_errs, c->in_dirty_anc,
                 c->first_bad_cb, c->first_bad_line,
                 c->gf2_checked ? "true" : "false", c->gf2_k, (unsigned long long)c->gf2_pairs, (unsigned long long)c->gf2_mismatches);
@@ -737,20 +841,26 @@ int main(int argc, char **argv) {
     }
 
     if (argc < 2) {
-        fprintf(stderr, "Usage:\n  %s <dir_or_file> [--batches N] [--threads T] [--json out.json] [--quiet]\n  %s --check-gf2k <k> <poly_hex> <file.kmx>\n", argv[0], argv[0]);
+        fprintf(stderr, "Usage:\n  %s <dir_or_file> [dir_or_file2 ...] [--batches N] [--threads T] [--json out.json] [--quiet]\n  %s --check-gf2k <k> <poly_hex> <file.kmx>\n", argv[0], argv[0]);
         return 1;
     }
 
-    const char *target = argv[1];
+    const char *targets[32];
+    int n_targets = 0;
     int batches = 4;
     int threads = 8;
     const char *json_out = NULL;
     int quiet = 0;
-    for (int i = 2; i < argc; ++i) {
+    for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--batches") == 0 && i + 1 < argc) batches = atoi(argv[++i]);
         else if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) threads = atoi(argv[++i]);
         else if (strcmp(argv[i], "--json") == 0 && i + 1 < argc) json_out = argv[++i];
         else if (strcmp(argv[i], "--quiet") == 0) quiet = 1;
+        else if (argv[i][0] != '-' && n_targets < 32) targets[n_targets++] = argv[i];
+    }
+    if (n_targets == 0) {
+        fprintf(stderr, "KMX_VERIFY_V46: no targets specified\n");
+        return 1;
     }
     if (batches < 1) batches = 1;
 #if defined(_OPENMP)
@@ -759,9 +869,13 @@ int main(int argc, char **argv) {
 
     char *paths[MAX_PATHS] = {0};
     char *names[MAX_PATHS] = {0};
-    int n_files = collect_kmx_paths(target, paths, names, MAX_PATHS);
+    int n_files = 0;
+    for (int t = 0; t < n_targets && n_files < MAX_PATHS; ++t) {
+        int added = collect_kmx_paths(targets[t], paths + n_files, names + n_files, MAX_PATHS - n_files);
+        n_files += added;
+    }
     if (n_files <= 0) {
-        fprintf(stderr, "KMX_VERIFY_V46: no .kmx files found at '%s'\n", target);
+        fprintf(stderr, "KMX_VERIFY_V46: no .kmx files found\n");
         return 1;
     }
 
@@ -794,7 +908,7 @@ int main(int argc, char **argv) {
 
     double total_ms = (jtech_now_sec() - t0) * 1e3;
     int syntax_fail = 0, phase_fail = 0, gf2_fail = 0;
-    uint64_t tot_gates = 0, tot_ccx = 0, tot_hmr = 0, tot_hmr_err = 0;
+    uint64_t tot_gates = 0, tot_ccx = 0, tot_cswap = 0, tot_t3q = 0, tot_hmr = 0, tot_zpow = 0, tot_hmr_err = 0;
 
     for (int i = 0; i < n_files; ++i) {
         const KmxCircuit *c = &res[i];
@@ -809,13 +923,17 @@ int main(int argc, char **argv) {
         if (c->gf2_checked && c->gf2_mismatches > 0) gf2_fail++;
         tot_gates += c->total_gates;
         tot_ccx += c->cnt_ccx;
+        tot_cswap += c->cnt_cswap;
+        tot_t3q += c->t_3q;
         tot_hmr += c->cnt_hmr;
+        tot_zpow += c->cnt_z_pow;
         tot_hmr_err += eff_hmr_e;
 
         if (!quiet) {
-            printf("  %-44s | q=%4u(act=%4u) b=%4u | ccx=%6llu hmr=%5llu tot=%7llu | d=%5u cd=%4u | all_hmr=%llu%s | dirty=%u | %.1fms%s\n",
+            printf("  %-44s | q=%4u(act=%4u) b=%4u | t3q=%6llu (ccx=%5llu csw=%3llu) hmr=%5llu zp=%2llu tot=%7llu | d=%5u cd=%4u | all_hmr=%llu%s | dirty=%u | %.1fms%s\n",
                    c->filename, c->n_qubits, c->active_qubits, c->n_cbits,
-                   (unsigned long long)c->cnt_ccx, (unsigned long long)c->cnt_hmr, (unsigned long long)c->total_gates,
+                   (unsigned long long)c->t_3q, (unsigned long long)c->cnt_ccx, (unsigned long long)c->cnt_cswap,
+                   (unsigned long long)c->cnt_hmr, (unsigned long long)c->cnt_z_pow, (unsigned long long)c->total_gates,
                    c->depth, c->ccx_depth, (unsigned long long)c->all_hmr_errs,
                    c->ran_inputs_only ? (c->in_hmr_errs == 0 ? " (in_only=0!)" : " (in_only!=0!)") : "",
                    eff_dirty, c->elapsed_ms,
@@ -828,11 +946,12 @@ int main(int argc, char **argv) {
 
     if (json_out) write_json_report(json_out, res, n_files, total_ms);
 
-    printf("KMX_VERIFY_V46: files=%d syntax_ok=%d/%d phase_ok=%d/%d hmr_phase_errs=%llu gf2_fail=%d total_gates=%llu total_ccx=%llu total_hmr=%llu shots=%d time=%.2fms\n",
-           n_files, n_files - syntax_fail, n_files, n_files - syntax_fail - phase_fail, n_files,
+    printf("KMX_VERIFY_V46[simd=%s]: files=%d syntax_ok=%d/%d phase_ok=%d/%d hmr_phase_errs=%llu gf2_fail=%d total_gates=%llu total_t3q=%llu total_ccx=%llu total_cswap=%llu total_hmr=%llu total_zpow=%llu shots=%d time=%.2fms\n",
+           KMX_SIMD_NAME, n_files, n_files - syntax_fail, n_files, n_files - syntax_fail - phase_fail, n_files,
            (unsigned long long)tot_hmr_err, gf2_fail,
-           (unsigned long long)tot_gates, (unsigned long long)tot_ccx, (unsigned long long)tot_hmr,
-           batches * 64, total_ms);
+           (unsigned long long)tot_gates, (unsigned long long)tot_t3q, (unsigned long long)tot_ccx, (unsigned long long)tot_cswap,
+           (unsigned long long)tot_hmr, (unsigned long long)tot_zpow,
+           batches * KMX_SIMD_LANES, total_ms);
 
     for (int i = 0; i < n_files; ++i) {
         kmx_free(&res[i]);

@@ -212,7 +212,11 @@ def run_track_c_qldpc_and_kernels(n_threads: int, qec_bin: str) -> dict:
     r12_001 = _parse_qec_line(out_r12_p001)
     r12_002 = _parse_qec_line(out_r12_p002)
 
-    kmx_files = sorted((ROOT / "ftqc_stack" / "kernels").glob("*.kmx"))
+    kmx_dirs = [ROOT / "ftqc_stack" / "kernels"]
+    qcc_kernels_dir = ROOT / "qcc_apex" / "kernels"
+    if qcc_kernels_dir.exists():
+        kmx_dirs.append(qcc_kernels_dir)
+    kmx_files = sorted(p for d in kmx_dirs for p in d.glob("*.kmx"))
     kmx_verified = 0
     kmx_hmr_errs = -1
     kmx_bin = None
@@ -221,13 +225,15 @@ def run_track_c_qldpc_and_kernels(n_threads: int, qec_bin: str) -> dict:
             kmx_bin = cand
             break
     if kmx_bin is not None:
-        kmx_out = run_bin(kmx_bin.stem, [str(ROOT / "ftqc_stack" / "kernels"), "--batches", "2", "--threads", str(n_threads), "--quiet"])
+        kmx_out = run_bin(kmx_bin.stem, [*(str(d) for d in kmx_dirs), "--batches", "2", "--threads", str(n_threads), "--quiet"])
         mk = re.search(r"syntax_ok=(\d+)/(\d+)\s+phase_ok=(\d+)/(\d+)\s+hmr_phase_errs=(\d+)\s+gf2_fail=(\d+)", kmx_out)
         assert mk, f"Gate 3c failed to parse kmx_verify output: {kmx_out}"
         assert mk.group(1) == mk.group(2) and mk.group(3) == mk.group(4), f"Gate 3c KMX check failed: {kmx_out}"
         assert int(mk.group(5)) == 0 and int(mk.group(6)) == 0, f"Gate 3c KMX phase/gf2 error: {kmx_out}"
         kmx_verified = int(mk.group(3))
         kmx_hmr_errs = int(mk.group(5))
+        if qcc_kernels_dir.exists():
+            assert kmx_verified >= 40, f"Expected >= 40 certified kernels across ftqc_stack+qcc_apex, got {kmx_verified}"
 
     return {
         "status": "PASS",

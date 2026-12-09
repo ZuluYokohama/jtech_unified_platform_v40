@@ -784,11 +784,15 @@ int main(int argc, char **argv) {
     float prior_beta = 0.0f;
     uint64_t seed_base = 0x290020261208ULL;
     int allow_log_err = 0;
+    const char *dump_syn_bin = NULL;
+    const char *load_prior_bin = NULL;
     for (int i = arg_idx; i < argc; ++i) {
         if (strcmp(argv[i], "--osd-cs") == 0 && i + 1 < argc) osd_cs_lambda = atoi(argv[++i]);
         else if (strcmp(argv[i], "--prior-beta") == 0 && i + 1 < argc) prior_beta = (float)atof(argv[++i]);
         else if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) seed_base = strtoull(argv[++i], NULL, 0);
         else if (strcmp(argv[i], "--allow-log-err") == 0) allow_log_err = 1;
+        else if (strcmp(argv[i], "--dump-syn-bin") == 0 && i + 1 < argc) dump_syn_bin = argv[++i];
+        else if (strcmp(argv[i], "--load-prior-bin") == 0 && i + 1 < argc) load_prior_bin = argv[++i];
     }
 
     uint32_t isa = hadukenn_detect_isa_caps();
@@ -817,6 +821,28 @@ int main(int argc, char **argv) {
     int t1_wins = 0, t2_relay = 0, t3_osd = 0;
     const int stride_rows = r_stream + 8;
     const int use_prior_ws = (prior_beta > 0.0f) ? 1 : 0;
+    const int n_win_per_stream = r_stream - W6_R + 1;
+    const size_t total_win_slots = (size_t)stream_batches * (size_t)n_win_per_stream * 16U;
+
+    uint8_t *dump_syn_buf = NULL;
+    if (dump_syn_bin) {
+        dump_syn_buf = (uint8_t *)calloc(total_win_slots * (size_t)W6_M, sizeof(uint8_t));
+        if (!dump_syn_buf) { fprintf(stderr, "FATAL: dump_syn_buf OOM\n"); return 2; }
+    }
+    float *ext_prior_buf = NULL;
+    if (load_prior_bin) {
+        size_t need_floats = total_win_slots * (size_t)W6_N;
+        ext_prior_buf = (float *)malloc(need_floats * sizeof(float));
+        FILE *pfp = fopen(load_prior_bin, "rb");
+        if (!ext_prior_buf || !pfp || fread(ext_prior_buf, sizeof(float), need_floats, pfp) != need_floats) {
+            if (pfp) fclose(pfp);
+            free(ext_prior_buf);
+            free(dump_syn_buf);
+            fprintf(stderr, "FATAL: cannot read %zu float32 priors from %s\n", need_floats, load_prior_bin);
+            return 2;
+        }
+        fclose(pfp);
+    }
 
     double ts0 = jtech_now_sec();
 
@@ -888,6 +914,7 @@ int main(int argc, char **argv) {
             for (int r = 0; r <= r_stream - W6_R; ++r) {
                 int is_final = (r == r_stream - W6_R);
                 int n_active_v = is_final ? W6_N_PHYS : W6_N;
+                size_t win_slot_base = ((size_t)b * (size_t)n_win_per_stream + (size_t)r) * 16U;
 
                 uint16_t need_mask = 0;
                 if (is_final) {
@@ -895,6 +922,17 @@ int main(int argc, char **argv) {
                         for (int c = 0; c < 72; ++c) need_mask |= det_stream[r + dr][c];
                 } else {
                     for (int c = 0; c < 72; ++c) need_mask |= det_stream[r][c];
+                }
+                if (dump_syn_buf && need_mask) {
+                    for (int l = 0; l < 16; ++l) {
+                        if (!((need_mask >> l) & 1u)) continue;
+                        uint8_t *dst = dump_syn_buf + (win_slot_base + (size_t)l) * (size_t)W6_M;
+                        for (int dr = 0; dr < W6_R; ++dr) {
+                            for (int c = 0; c < 72; ++c) {
+                                dst[dr * 72 + c] = (uint8_t)((det_stream[r + dr][c] >> l) & 1u);
+                            }
+                        }
+                    }
                 }
                 if (!need_mask) {
                     t1_wins += 16;
@@ -909,30 +947,39 @@ int main(int argc, char **argv) {
                 }
 
                 if (use_prior_ws) {
-                    /* Soft-prior warm-start equivalent to Hexagon NPU s @ H^T check-adjacency modulation */
+                    /* Hexagon V73 NPU float32 prior injection or inline s @ H^T check-adjacency modulation */
                     for (int v = 0; v < n_active_v; ++v) {
                         float base_l = llr0_arr[v];
                         float tmp[16];
-                        for (int l = 0; l < 16; ++l) tmp[l] = base_l;
                         uint16_t hit_m = 0;
-                        for (int w = 0; w < 7; ++w) {
-                            uint64_t bits = W6_H_COL[v][w];
-                            while (bits) {
-                                int c = (w << 6) + jtech_ctz64(bits);
-                                hit_m |= win_dm[c];
-                                if (win_dm[c]) {
-                                    uint16_t m = win_dm[c];
-                                    while (m) {
-                                        int l = jtech_ctz32((uint32_t)m);
-                                        tmp[l] -= prior_beta;
-                                        m &= (uint16_t)(m - 1);
-                                    }
-                                }
-                                bits &= bits - 1;
+                        if (ext_prior_buf) {
+                            hit_m = need_mask;
+                            for (int l = 0; l < 16; ++l) {
+                                float pv_npu = ext_prior_buf[(win_slot_base + (size_t)l) * (size_t)W6_N + (size_t)v];
+                                float lv = base_l - prior_beta * pv_npu;
+                                tmp[l] = (lv < 0.05f) ? 0.05f : lv;
                             }
-                        }
-                        if (hit_m) {
-                            for (int l = 0; l < 16; ++l) if (tmp[l] < 0.05f) tmp[l] = 0.05f;
+                        } else {
+                            for (int l = 0; l < 16; ++l) tmp[l] = base_l;
+                            for (int w = 0; w < 7; ++w) {
+                                uint64_t bits = W6_H_COL[v][w];
+                                while (bits) {
+                                    int c = (w << 6) + jtech_ctz64(bits);
+                                    hit_m |= win_dm[c];
+                                    if (win_dm[c]) {
+                                        uint16_t m = win_dm[c];
+                                        while (m) {
+                                            int l = jtech_ctz32((uint32_t)m);
+                                            tmp[l] -= prior_beta;
+                                            m &= (uint16_t)(m - 1);
+                                        }
+                                    }
+                                    bits &= bits - 1;
+                                }
+                            }
+                            if (hit_m) {
+                                for (int l = 0; l < 16; ++l) if (tmp[l] < 0.05f) tmp[l] = 0.05f;
+                            }
                         }
 #if USE_QEC_FP16
                         if (hit_m) {
@@ -1036,6 +1083,19 @@ int main(int argc, char **argv) {
     }
 
     double elapsed_us = (jtech_now_sec() - ts0) * 1e6;
+    if (dump_syn_buf && dump_syn_bin) {
+        FILE *dfp = fopen(dump_syn_bin, "wb");
+        if (!dfp || fwrite(dump_syn_buf, 1, total_win_slots * (size_t)W6_M, dfp) != total_win_slots * (size_t)W6_M) {
+            if (dfp) fclose(dfp);
+            free(dump_syn_buf);
+            free(ext_prior_buf);
+            fprintf(stderr, "FATAL: failed writing syn bin %s\n", dump_syn_bin);
+            return 2;
+        }
+        fclose(dfp);
+    }
+    free(dump_syn_buf);
+    free(ext_prior_buf);
     int total_rounds = total_streams * r_stream;
     double us_per_round = elapsed_us / (double)total_rounds;
     double p_l_cyc = ((double)stream_log_errs / (double)total_streams) / (double)r_stream;

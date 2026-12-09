@@ -49,6 +49,39 @@ foreach ($p in @("0.001", "0.002", "0.003")) {
     $r12Lines += $out
 }
 
+$triHalLines = @()
+$triHalExe = Join-Path $Root "build\kmb_tri_hal_verify.exe"
+if ((Test-Path $triHalExe) -and (Test-Path (Join-Path $Root "qcc_apex\kernels"))) {
+    Write-Host "`n--- QCC Apex Tri-HAL Certification (qcc_apex/kernels/*.kmx) ---"
+    $qccCases = @(
+        @("qcc_apex\kernels\gf12_mul_42t_0t_uncomp_37q.kmx", 24, 12, 64),
+        @("qcc_apex\kernels\gf12_inv_66t_43q.kmx", 12, 12, 64),
+        @("qcc_apex\kernels\angle_k_spectral_anf_v43.kmx", 12, 8, 128),
+        @("qcc_apex\kernels\angle_k_packed_w4_8b_v41.kmx", 12, 32, 128),
+        @("qcc_apex\kernels\angle_k_packed_w5_7b_v57.kmx", 12, 35, 128),
+        @("qcc_apex\kernels\invsqrt_v19_physical_certified.kmx", 22, 0, 128),
+        @("qcc_apex\kernels\invsqrt_v27_ad6_c24_champ.kmx", 22, 0, 128)
+    )
+    foreach ($qc in $qccCases) {
+        $qp = Join-Path $Root $qc[0]
+        if (Test-Path $qp) {
+            $tout = & $triHalExe $qp $qc[1] $qc[2] $qc[3]
+            if ($LASTEXITCODE -ne 0) { throw "kmb_tri_hal_verify FAILED on $($qc[0])" }
+            Write-Host "  $tout"
+            $triHalLines += $tout
+        }
+    }
+}
+
+$dfthcOut = ""
+$dfthcExe = Join-Path $Root "build\dfthc_anf_accel_v58.exe"
+if (Test-Path $dfthcExe) {
+    Write-Host "`n--- DFTHCSOS C11/OpenMP Accelerator Selftest ---"
+    $dfthcOut = (& $dfthcExe "--selftest") -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "dfthc_anf_accel_v58 --selftest FAILED" }
+    Write-Host $dfthcOut
+}
+
 $receipt = [ordered]@{
     version = $IterTag
     host_os = "Windows_ARM64"
@@ -57,6 +90,8 @@ $receipt = [ordered]@{
     backend = $Backend
     qec_bin = $QecBin
     r12_memory_curve = $r12Lines
+    qcc_tri_hal_certified = $triHalLines
+    dfthc_anf_accel_selftest = $dfthcOut
 }
 $outJson = Join-Path $Root "iterations\${IterTag}_vv.json"
 $receipt | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $outJson

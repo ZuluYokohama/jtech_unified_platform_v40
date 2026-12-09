@@ -133,5 +133,11 @@ if (Test-Path "methods_wcnf\gf2_flip_graph_v46.c") {
 if (Test-Path "ftqc_stack\kmx_verify_v46.c") {
     Invoke-BuildTarget -OutPath "build\kmx_verify_v46_bin.exe" -Sources @("ftqc_stack\kmx_verify_v46.c")
 }
+if (Test-Path "ftqc_stack\kmb_tri_hal_verify.c") {
+    Invoke-BuildTarget -OutPath "build\kmb_tri_hal_verify.exe" -Sources @("ftqc_stack\kmb_tri_hal_verify.c", "qec_realtime\tri_machine_hal.c")
+}
+if (Test-Path "qcc_apex\dfthc_anf_accel_v58.c") {
+    Invoke-BuildTarget -OutPath "build\dfthc_anf_accel_v58.exe" -Sources @("qcc_apex\dfthc_anf_accel_v58.c")
+}
 
 Write-Host "[BUILD WIN ARM64 COMPLETE]"

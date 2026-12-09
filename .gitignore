@@ -16,3 +16,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
+jtech_unified_v40/qcc_apex/kmb_tri_hal_verify
+jtech_unified_v40/qcc_apex/artifacts/
+jtech_unified_v40/qcc_apex/*.kmx

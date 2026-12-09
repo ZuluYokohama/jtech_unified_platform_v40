@@ -1,0 +1,23 @@
+﻿{
+    "version":  "v58_master_zenbook",
+    "host_os":  "Windows_ARM64",
+    "free_ram_gb":  5.38,
+    "threads":  8,
+    "backend":  "hybrid",
+    "qec_bin":  "v46",
+    "r12_memory_curve":  [
+                             "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0010 streams=2048 rounds=24576 syn_viol=0 t1_16way=14013 t2_relay=64 t3_osd=259 log_err=0 (pL_cyc=0.000e+00) latency=11.454us/round",
+                             "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0020 streams=2048 rounds=24576 syn_viol=0 t1_16way=13067 t2_relay=366 t3_osd=903 log_err=0 (pL_cyc=0.000e+00) latency=33.435us/round",
+                             "V46_TRI_FP32_R12[thr=8 hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot isa=0x7f01 osd_cs=0 beta=0.00]: p=0.0030 streams=2048 rounds=24576 syn_viol=0 t1_16way=11606 t2_relay=872 t3_osd=1858 log_err=0 (pL_cyc=0.000e+00) latency=61.152us/round"
+                         ],
+    "qcc_tri_hal_certified":  [
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf12_mul_42t_0t_uncomp_37q.kmx Q=37/64 ops=1028 T=42 HMR=54 Z_POW=0 depth=42 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.401ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\gf12_inv_66t_43q.kmx Q=43/64 ops=938 T=66 HMR=84 Z_POW=0 depth=66 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.350ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_spectral_anf_v43.kmx Q=22/128 ops=1322 T=219 HMR=219 Z_POW=0 depth=219 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=0.484ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_packed_w4_8b_v41.kmx Q=118/128 ops=150944 T=4036 HMR=3972 Z_POW=0 depth=3048 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=44.657ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\angle_k_packed_w5_7b_v57.kmx Q=127/128 ops=97387 T=2440 HMR=2370 Z_POW=0 depth=1850 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=28.214ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v19_physical_certified.kmx Q=114/128 ops=26320 T=2680 HMR=1552 Z_POW=36 depth=1514 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=7.476ms",
+                                  "TRI_HAL_VERIFY[hal=arm64_neon_oryon_sha2_sha3_i8mm_sdot simd=ARM64-NEON-128way isa=0x7f01]: status=CERTIFIED file=C:\\Users\\Deving-1\\Documents\\Warp_speed_1\\jtech_unified_platform_v40\\jtech_unified_v40\\qcc_apex\\kernels\\invsqrt_v27_ad6_c24_champ.kmx Q=89/128 ops=18896 T=1778 HMR=1364 Z_POW=36 depth=1436 anc_clean=1 dirty=0 arena_peak=212.0KiB overflows=0 time=5.872ms"
+                              ],
+    "dfthc_anf_accel_selftest":  "DFTHC_ANF_ACCEL_V58[thr=8 R=52 B=44 A=2364 cols=75 brot=7]:\n  word_descent: xor=576192 -\u003e 530683 (-7.90%) perm_bijection=PASS drift=0.000e+00 time=0.67ms\n  anf_audit: exact_d3=3/75 | col0(err=0, raw_T=15, cse_T=15) col18_perturbed(err=1, rejected=1) time=3.28ms\n  status=SELFTEST_PASS"
+}

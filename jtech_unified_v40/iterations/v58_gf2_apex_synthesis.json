@@ -1,0 +1,38 @@
+{
+  "version": "v58_gf2_apex_synthesis",
+  "gf2_8": {
+    "poly": "0x11b",
+    "init_rank": 27,
+    "best_rank": 27,
+    "steps": 122923392,
+    "elapsed_s": 30.0,
+    "verified_exhaustive": "65536/65536"
+  },
+  "gf2_12": {
+    "poly": "0x1053",
+    "init_rank": 42,
+    "best_rank": 42,
+    "steps": 122346624,
+    "elapsed_s": 45.0,
+    "verified_basis_and_random": "144/144 basis + 100000/100000 random"
+  },
+  "dqi_gf12_kernels": {
+    "mul_42t_37q": {
+      "Q": 37,
+      "T": 42,
+      "hmr_uncomp": true,
+      "tri_hal": "CERTIFIED"
+    },
+    "inv_66t_43q": {
+      "Q": 43,
+      "T": 66,
+      "exhaustive_4096": true,
+      "tri_hal": "CERTIFIED"
+    },
+    "schur_v51_n35": {
+      "Q": 2143,
+      "T": 279222,
+      "speedup_vs_eea": 20.18
+    }
+  }
+}

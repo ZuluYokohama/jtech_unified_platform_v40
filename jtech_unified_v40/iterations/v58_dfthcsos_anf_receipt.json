@@ -1,0 +1,41 @@
+{
+  "version": "v58_dfthcsos_anf_receipt",
+  "femoco_dims": {
+    "R": 52,
+    "B": 44,
+    "N_1b": 76,
+    "A": 2364,
+    "n_cols": 75,
+    "brot": 7
+  },
+  "python_word_descent_ms": 114.66,
+  "python_wd_xor": {
+    "xor_before": 576632,
+    "xor_after": 530573,
+    "xor_cut_pct": 7.987590005410727
+  },
+  "c11_word_descent_kernel_ms": 1.12,
+  "c11_word_descent_wall_ms": 28.2,
+  "c11_wd_xor": {
+    "xor_before": 576632,
+    "xor_after": 530297,
+    "xor_cut_pct": 8.035
+  },
+  "word_descent_speedup": 4.07,
+  "python_anf_audit_ms": 58.8,
+  "c11_anf_audit_kernel_ms": 3.558,
+  "c11_anf_audit_wall_ms": 23.53,
+  "anf_audit_speedup": 2.5,
+  "exact_d3_cols": [
+    0,
+    5,
+    17
+  ],
+  "col18_perturbed_trunc_err": 1,
+  "strict_zero_err_guard_pass": true,
+  "selftests": {
+    "dfthcsos_15loader_hybrid_v57": "Q=127/128 1-Pass_HMR_T=1348 (269.6 T/angle -> 20220 T / 15 loaders) 512/512 PASS Tri-HAL CERTIFIED",
+    "dfthcsos_spectral_anf_v43": "Q=22/128 T=219 deg2=44 deg3=159 pairs=60 4096/4096 PASS Tri-HAL CERTIFIED",
+    "train_dfthc_kink_anf_rtx5070": "PASS H2_drift=1.776e-15 xor=5015->4456 (-11.1%)"
+  }
+}

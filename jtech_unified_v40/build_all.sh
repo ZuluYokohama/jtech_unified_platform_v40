@@ -46,5 +46,11 @@ fi
 if [ -f ftqc_stack/kmx_verify_v46.c ]; then
     gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/kmx_verify_v46.c -lm -o build/kmx_verify_v46_bin
 fi
+if [ -f ftqc_stack/kmb_tri_hal_verify.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime ftqc_stack/kmb_tri_hal_verify.c qec_realtime/tri_machine_hal.c -lm -o build/kmb_tri_hal_verify
+fi
+if [ -f qcc_apex/dfthc_anf_accel_v58.c ]; then
+    gcc $ARCH_FLAGS -I qec_realtime qcc_apex/dfthc_anf_accel_v58.c -lm -o build/dfthc_anf_accel_v58
+fi
 
 echo "[BUILD OK] Compiled targets in build/ ($ARCH_FLAGS)"
